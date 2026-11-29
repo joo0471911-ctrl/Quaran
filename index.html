@@ -467,20 +467,17 @@
       font-weight: 700;
     }
 
-    .sync-pron-line {
-      margin-top: 10px;
-      padding: 12px 14px;
-      border-radius: 11px;
-      background-color: var(--bg-band);
-      border: 1px solid var(--border-subtle);
-      font-size: calc(var(--bangla-size) + 1px);
-      line-height: 1.7;
-      color: var(--text-secondary);
-      text-align: center;
-      font-weight: 700;
+    .sync-stage-inner {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1 1 auto;
     }
 
     .sync-meaning-line {
+      flex: 0 0 auto;
+      max-height: 38vh;
+      overflow-y: auto;
       margin-top: 10px;
       padding: 13px 15px;
       border-radius: 11px;
@@ -1448,16 +1445,21 @@
       flex-direction: column;
       justify-content: flex-start;
       align-items: stretch;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
+      overflow: hidden;
+    }
+
+    .sync-fullscreen-modal .sync-stage-inner {
+      height: 100%;
     }
 
     .sync-fullscreen-modal .sync-track-window {
       max-height: none;
-      flex: none;
+      flex: 1 1 auto;
+      min-height: 0;
       display: block;
-      overflow: visible;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
       padding-right: 0;
     }
 
@@ -1489,14 +1491,6 @@
       white-space: normal;
       word-break: break-word;
       text-align: center;
-    }
-
-    .sync-fullscreen-modal .sync-pron-line {
-      font-size: calc(var(--bangla-size) + 1px);
-      line-height: 1.72;
-      padding: 12px 14px;
-      margin-top: 10px;
-      word-break: break-word;
     }
 
     .sync-fullscreen-modal .sync-meaning-line {
@@ -1597,9 +1591,11 @@
             </span>
             <span id="syncProgressPercent" style="color:var(--text-muted); font-weight:700;">০%</span>
           </div>
-          <div class="sync-track-window" id="syncTrackWindow">
-            <div class="sync-words-flow" id="syncWordsFlow"></div>
-            <div class="sync-pron-line" id="syncPronLine">...</div>
+          <div class="sync-stage-inner" id="syncStageInner">
+            <div class="sync-track-window" id="syncTrackWindow">
+              <div class="sync-words-flow" id="syncWordsFlow"></div>
+            </div>
+            <!-- বাংলা অর্থ: সবসময় নিচে স্থির, শব্দের সাথে সিঙ্ক হয় -->
             <div class="sync-meaning-line" id="syncMeaningLine">...</div>
           </div>
         </section>

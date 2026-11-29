@@ -995,9 +995,8 @@
 
     function buildSynchronizedVerseStage(arabicRaw, pronunciationText, translationText) {
       const flowEl = document.getElementById("syncWordsFlow");
-      const pronEl = document.getElementById("syncPronLine");
       const meanEl = document.getElementById("syncMeaningLine");
-      if (!flowEl || !pronEl || !meanEl) return;
+      if (!flowEl || !meanEl) return;
 
       currentVersePronFull = pronunciationText || "";
       currentVerseMeanFull = translationText || "";
@@ -1024,7 +1023,6 @@
         `;
       }).join("");
 
-      pronEl.textContent = `উচ্চারণ: ${currentVersePronFull}`;
       meanEl.textContent = `অর্থ: ${currentVerseMeanFull}`;
       const pctLabel = document.getElementById("syncProgressPercent");
       if (pctLabel) pctLabel.textContent = "০%";
@@ -1040,7 +1038,6 @@
       const stage = document.getElementById("liveSyncStage");
       const pctLabel = document.getElementById("syncProgressPercent");
       const trackWin = document.getElementById("syncTrackWindow");
-      const pronEl = document.getElementById("syncPronLine");
       const meanEl = document.getElementById("syncMeaningLine");
       const chips = document.querySelectorAll("#syncWordsFlow .sync-word-chip");
       if (!chips.length) return;
@@ -1065,29 +1062,13 @@
         });
 
         const activeChip = chips[activeIdx];
-        const fsBodyEl = document.getElementById("syncFsBody");
-        if (activeChip) {
-          if (isSyncFullscreenOpen && fsBodyEl) {
-            const chipRelTop = activeChip.getBoundingClientRect().top - fsBodyEl.getBoundingClientRect().top + fsBodyEl.scrollTop;
-            const desiredScroll = Math.max(0, chipRelTop - fsBodyEl.clientHeight * 0.25);
-            fsBodyEl.scrollTo({ top: desiredScroll, behavior: "smooth" });
-          } else if (trackWin) {
-            const chipTop = activeChip.offsetTop - trackWin.offsetTop;
-            const desiredScroll = Math.max(0, chipTop - trackWin.clientHeight * 0.25);
-            trackWin.scrollTo({ top: desiredScroll, behavior: "smooth" });
-          }
+        if (activeChip && trackWin) {
+          const chipRelTop = activeChip.getBoundingClientRect().top - trackWin.getBoundingClientRect().top + trackWin.scrollTop;
+          const desiredScroll = Math.max(0, chipRelTop - trackWin.clientHeight * 0.3);
+          trackWin.scrollTo({ top: desiredScroll, behavior: "smooth" });
         }
 
         // Scroll pronunciation & translation text smoothly inside their containers as audio progresses
-        if (pronEl && currentVersePronFull) {
-          const pronWords = currentVersePronFull.split(/\s+/);
-          const pIdx = Math.min(pronWords.length - 1, Math.floor(ratio * pronWords.length));
-          const highlightedPron = pronWords.map((pw, idx) =>
-            idx === pIdx ? `<strong style="color:var(--accent-green); text-decoration:underline;">${pw}</strong>` : pw
-          ).join(" ");
-          pronEl.innerHTML = `উচ্চারণ: ${highlightedPron}`;
-        }
-
         if (meanEl && currentVerseMeanFull) {
           const meanWords = currentVerseMeanFull.split(/\s+/);
           const mIdx = Math.min(meanWords.length - 1, Math.floor(ratio * meanWords.length));
@@ -1381,9 +1362,10 @@
       const modal = document.getElementById("syncFullscreenModal");
       const fsBody = document.getElementById("syncFsBody");
       const trackWin = document.getElementById("syncTrackWindow");
-      if (!modal || !fsBody || !trackWin) return;
+      const inner = document.getElementById("syncStageInner");
+      if (!modal || !fsBody || !trackWin || !inner) return;
       isSyncFullscreenOpen = true;
-      fsBody.appendChild(trackWin);
+      fsBody.appendChild(inner);
       fsBody.scrollTop = 0;
       trackWin.scrollTop = 0;
       syncFullscreenLabels();
@@ -1400,8 +1382,9 @@
       modal.classList.remove("open");
       if (fsBody) fsBody.scrollTop = 0;
       if (trackWin) trackWin.scrollTop = 0;
-      if (liveStage && trackWin && trackWin.parentElement !== liveStage) {
-        liveStage.appendChild(trackWin);
+      const inner = document.getElementById("syncStageInner");
+      if (liveStage && inner && inner.parentElement !== liveStage) {
+        liveStage.appendChild(inner);
       }
     }
 
