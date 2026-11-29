@@ -1871,6 +1871,7 @@
       }
 
       function onAnyScroll() {
+        if (document.querySelector(".tab-pane.open")) return;
         if (state.isFullscreenArabic || state.settings.focusReadingMode) {
           showChrome();
           return;
@@ -1976,21 +1977,20 @@
 
   /* ---------- হাদীস ও তাফসীরের লিংক ---------- */
   const HADITH_LINKS = [
-    ["সহীহ বুখারী", "https://sunnah.com/bukhari"],
-    ["সহীহ মুসলিম", "https://sunnah.com/muslim"],
-    ["সুনান আবু দাউদ", "https://sunnah.com/abudawud"],
-    ["জামে আত-তিরমিযী", "https://sunnah.com/tirmidhi"],
-    ["সুনান আন-নাসাঈ", "https://sunnah.com/nasai"],
-    ["সুনান ইবনে মাজাহ", "https://sunnah.com/ibnmajah"],
-    ["রিয়াদুস সালেহীন", "https://sunnah.com/riyadussalihin"],
-    ["বাংলা হাদীস (হাদীস বিডি)", "https://www.hadithbd.com/"]
+    ["সহীহ বুখারী (sunnah.com)", "https://sunnah.com/bukhari"],
+    ["সহীহ মুসলিম (sunnah.com)", "https://sunnah.com/muslim"],
+    ["সুনান আবু দাউদ (sunnah.com)", "https://sunnah.com/abudawud"],
+    ["জামে আত-তিরমিযী (sunnah.com)", "https://sunnah.com/tirmidhi"],
+    ["সুনান আন-নাসাঈ (sunnah.com)", "https://sunnah.com/nasai"],
+    ["সুনান ইবনে মাজাহ (sunnah.com)", "https://sunnah.com/ibnmajah"],
+    ["রিয়াদুস সালেহীন (sunnah.com)", "https://sunnah.com/riyadussalihin"],
+    ["বাংলা হাদীস (হাদীস বিডি)", "https://www.hadithbd.com/"],
+    ["বাংলা হাদীস গ্রন্থ — বুখারী, মুসলিম, তিরমিযী (ই-বাংলা লাইব্রেরি)", "https://www.ebanglalibrary.com/series/%e0%a6%ac%e0%a6%be%e0%a6%82%e0%a6%b2%e0%a6%be-%e0%a6%b9%e0%a6%be%e0%a6%a6%e0%a6%bf%e0%a6%b8/"]
   ];
   const TAFSIR_LINKS = [
-    ["আহসানুল বায়ান / বাংলা অনুবাদ (QuranEnc)", "https://quranenc.com/bn/browse/bengali_mokhtasar"],
-    ["তাফসীর সমূহ (Tafsir.app)", "https://tafsir.app/"],
-    ["কুরআন ডটকম (অনুবাদ ও তাফসীর)", "https://quran.com/"],
-    ["Tanzil — কুরআন টেক্সট ও বাংলা অনুবাদ ডাউনলোড", "https://tanzil.net/trans/"],
-    ["Alim.org — বাংলা কুরআন ও হাদীস", "https://www.alim.org/"]
+    ["বাংলা অনুবাদ — আল-মুখতাসার (QuranEnc)", "https://quranenc.com/en/browse/bengali_mokhtasar/1"],
+    ["তাফসীর সমূহের তালিকা (quran.com)", "https://quran.com/tafsirs"],
+    ["তাফসীর আহসানুল বায়ান — বাংলা (quran.com)", "https://quran.com/bn/ash-shuraa/48/tafsirs/bn-tafsir-ahsanul-bayaan"]
   ];
 
   /* ---------- স্টাইল ---------- */
@@ -2005,18 +2005,23 @@
     .app-tab.active svg{filter:drop-shadow(0 0 6px rgba(234,179,8,.45))}
     .bottom-dock{bottom:64px !important}
     .reader-viewport{padding-bottom:208px !important}
-    .focus-restore-btn{bottom:74px !important}
-    .scroll-chrome-pill{bottom:72px !important}
     body.focus-reading-mode .app-tabs{display:none !important}
-    body.scroll-hide-chrome:not(.focus-reading-mode) .app-tabs{display:flex}
-    .tab-pane{position:fixed;top:0;bottom:58px;left:0;right:0;margin:0 auto;max-width:720px;width:100%;z-index:42;display:none;flex-direction:column;
+    .app-tabs{transition:transform .22s ease,opacity .22s ease}
+    body.scroll-hide-chrome:not(.focus-reading-mode) .app-tabs{transform:translateY(110%);opacity:0;pointer-events:none}
+    .scroll-chrome-pill{z-index:60 !important}
+    .tab-pane{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;max-width:720px;width:100%;z-index:42;display:none;flex-direction:column;
       background:var(--bg-primary);color:var(--text-primary);font-family:'Hind Siliguri',sans-serif}
     .tab-pane.open{display:flex}
-    .pane-head{flex:0 0 auto;padding:12px 14px 8px;border-bottom:1px solid var(--border-subtle);background:var(--bg-secondary)}
+    .pane-head{position:absolute;top:0;left:0;right:0;z-index:3;padding:12px 14px 8px;border-bottom:1px solid var(--border-subtle);background:var(--bg-secondary);transition:transform .22s ease,opacity .22s ease}
+    body.scroll-hide-chrome .tab-pane .pane-head{transform:translateY(-105%);opacity:0;pointer-events:none}
+    .rd-now{position:sticky;top:0;z-index:2;display:flex;justify-content:center;pointer-events:none;margin:0 0 6px;transition:top .22s ease}
+    body.scroll-hide-chrome .rd-now{top:calc(-1 * var(--ph,130px) - 2px)}
+    .rd-now span{background:rgba(16,20,18,.92);border:1px solid var(--accent-gold);color:var(--accent-gold);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+    .rd-ayah.playing .rd-ar{color:var(--accent-gold);background:rgba(234,179,8,.09);border:2px solid var(--accent-gold);border-radius:16px;padding:10px 8px}
     .pane-title{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--accent-gold)}
     .pane-sub{font-size:12.5px;color:var(--text-muted);margin-top:2px}
     .pane-search{width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-size:14.5px;outline:none}
-    .pane-body{flex:1 1 auto;overflow-y:auto;padding:8px 10px 190px;-webkit-overflow-scrolling:touch}
+    .pane-body{position:absolute;inset:0;overflow-y:auto;padding:calc(var(--ph,130px) + 8px) 10px 190px;-webkit-overflow-scrolling:touch}
     .ab-row{display:flex;align-items:center;gap:8px;padding:10px 8px;border-radius:12px;border:1px solid transparent;margin-bottom:6px;background:var(--bg-card)}
     .ab-row.now{border-color:var(--accent-green);background:var(--accent-green-dim)}
     .ab-num{width:34px;height:34px;border-radius:9px;background:var(--bg-band);color:var(--accent-green);font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}
@@ -2052,6 +2057,37 @@
     .link-row a{flex:1;color:var(--text-primary);text-decoration:none;font-weight:600}
     .link-row .go{color:var(--accent-gold);font-size:12.5px;font-weight:700;white-space:nowrap}
     .link-in{width:100%;margin-top:6px;padding:9px 11px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--bg-secondary);color:var(--text-primary);font-family:inherit;font-size:14px}
+
+    .learn-banner{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 8px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--accent-gold);
+      background:linear-gradient(90deg,rgba(234,179,8,.14),rgba(34,197,94,.10));color:var(--text-primary);font-family:'Hind Siliguri',sans-serif;font-size:14px;font-weight:700;text-align:left;cursor:pointer;transition:transform .22s ease,opacity .22s ease}
+    .learn-banner small{display:block;font-weight:500;font-size:12px;color:var(--text-secondary)}
+    .learn-banner .arr{margin-left:auto;color:var(--accent-gold);font-size:20px}
+    body.focus-reading-mode .learn-banner{display:none !important}
+    body.learn-open .bottom-dock{display:none !important}
+    body.scroll-hide-chrome:not(.focus-reading-mode) .learn-banner{transform:translateY(-140%);opacity:0;pointer-events:none}
+    .ln-back{border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);border-radius:9px;padding:5px 10px;font-family:inherit;font-weight:700;cursor:pointer;font-size:13px}
+    .ln-sec{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;margin-bottom:12px}
+    .ln-h{font-size:16.5px;font-weight:700;color:var(--accent-green);margin-bottom:6px}
+    .ln-p{font-size:14.5px;line-height:1.8;color:var(--text-secondary)}
+    .ln-p b{color:var(--text-primary)}
+    .ln-note{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(234,179,8,.10);border-left:3px solid var(--accent-gold);font-size:13px;line-height:1.6;color:var(--text-secondary)}
+    .ln-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;direction:rtl}
+    .ln-card{direction:ltr;border:1px solid var(--border-subtle);background:var(--bg-secondary);border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;color:var(--text-primary);font-family:'Hind Siliguri',sans-serif}
+    .ln-card:active{border-color:var(--accent-green);background:var(--accent-green-dim)}
+    .ln-card.sel{border-color:var(--accent-gold);background:rgba(234,179,8,.12)}
+    .ln-ar{font-family:var(--arabic-font);font-size:34px;line-height:1.5;color:var(--text-primary)}
+    .ln-nm{font-size:12.5px;font-weight:700;color:var(--accent-gold)}
+    .ln-sd{font-size:11px;color:var(--text-muted);line-height:1.3}
+    .ln-sylgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+    .ln-syl{border:1px solid var(--border-subtle);background:var(--bg-secondary);border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;color:var(--text-primary);font-family:'Hind Siliguri',sans-serif}
+    .ln-syl:active{border-color:var(--accent-green);background:var(--accent-green-dim)}
+    .ln-syl .ln-ar{font-size:38px}
+    .ln-bn{font-size:15px;font-weight:700;color:var(--accent-green)}
+    .ln-lbl{font-size:12px;color:var(--text-muted)}
+    .ln-sel{width:100%;margin-top:8px;padding:9px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-secondary);color:var(--text-primary);font-family:inherit;font-size:14.5px;font-weight:700}
+    .ln-list{margin:8px 0 0 18px;font-size:14.5px;line-height:1.85;color:var(--text-secondary)}
+    .ln-list b{color:var(--text-primary)}
+    .ln-sym{font-family:var(--arabic-font);font-size:26px;color:var(--accent-gold);padding:0 6px}
     .empty-note{padding:30px 10px;text-align:center;color:var(--text-muted);font-size:14px;line-height:1.7}
   `;
   document.head.appendChild(css);
@@ -2082,7 +2118,7 @@
   document.body.appendChild(tabBar);
 
   const panes = {};
-  ["audio", "read", "fav", "dl"].forEach((id) => {
+  ["audio", "read", "fav", "dl", "learn"].forEach((id) => {
     const p = document.createElement("section");
     p.className = "tab-pane";
     p.id = "pane-" + id;
@@ -2091,16 +2127,20 @@
   });
 
   let currentTab = "home";
+  function chromeShowSafe() { document.body.classList.remove("scroll-hide-chrome"); }
   function switchTab(id) {
     currentTab = id;
     tabBar.querySelectorAll(".app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
     Object.keys(panes).forEach((k) => panes[k].classList.toggle("open", k === id));
     if (state.settings.focusReadingMode && id !== "home") toggleFocusReadingMode(false);
+    chromeShowSafe();
+    document.body.classList.remove("learn-open");
     if (id === "audio") renderAudioRows();
     if (id === "read") renderReading();
     if (id === "fav") renderFavs();
     if (id === "dl") renderDownloads();
     if (id === "home") window.scrollTo({ top: 0 });
+    setTimeout(measureHeads, 30);
   }
   tabBar.addEventListener("click", (e) => {
     const b = e.target.closest(".app-tab");
@@ -2279,19 +2319,23 @@
     const verses = await loadSurahData(readSurah);
     if (my !== readToken) return;
     const meta = SURAHS[readSurah - 1];
-    let html = "";
+    let html = '<div class="rd-now"><span id="rdNowText"></span></div>';
     if (readSurah !== 1 && readSurah !== 9) html += '<div class="rd-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
     for (let a = 1; a <= meta.ayahs; a++) {
       const v = verses[a];
       if (!v) continue;
-      html += `<div class="rd-ayah">
+      html += `<div class="rd-ayah" data-a="${a}">
         <div class="rd-tag"><span>${meta.bn} • আয়াত ${bn(a)}</span><button data-play="${a}">▶ শুনুন</button></div>
         <div class="rd-ar">${v.arabic} <span class="ayah-end-badge">${toArNum(a)}</span></div>
         <div class="rd-bn">${esc(v.translation)}</div></div>`;
     }
     body.innerHTML = html || '<div class="empty-note">এই সূরা লোড করা যায়নি। ইন্টারনেট চালু করে আবার চেষ্টা করুন।</div>';
     applyReadFont();
+    paneIgnoreUntil = Date.now() + 500;
     body.scrollTop = 0;
+    setNowChip(1);
+    measureHeads();
+    trackReading(true);
   }
 
   /* ======================= ৪. পছন্দ ======================= */
@@ -2320,6 +2364,7 @@
     }).join("") : '<div class="empty-note">কোনো বুকমার্ক নেই। পড়ার পাতার ☆ চাপুন।</div>';
     html += "</div>";
     panes.fav.innerHTML = html;
+    measureHeads();
   }
   panes.fav.addEventListener("click", (e) => {
     const t = e.target.closest("[data-act]");
@@ -2394,6 +2439,7 @@
           <div class="dl-status" id="clStat"></div>
         </div>
       </div>`;
+    measureHeads();
     storageText().then((t) => { const el = $("dlStorage"); if (el) el.textContent = t || "অফলাইনে সংরক্ষণের ব্যবস্থাপনা"; });
     $("dlAllText").addEventListener("click", downloadAllText);
     $("dlAllAudio").addEventListener("click", downloadAllAudio);
@@ -2490,9 +2536,274 @@
     $("clList").innerHTML = customRows();
   }
 
+  /* ---------- স্ক্রল করলে হেডার/ফুটার/প্লেয়ার লুকানো (সব ট্যাবে) ---------- */
+  let paneIgnoreUntil = 0;
+  const lastTop = new WeakMap();
+  function chromeHide() { document.body.classList.add("scroll-hide-chrome"); }
+  function chromeShow() { document.body.classList.remove("scroll-hide-chrome"); }
+  Object.values(panes).forEach((pane) => {
+    pane.addEventListener("scroll", (e) => {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains("pane-body")) return;
+      if (Date.now() < paneIgnoreUntil) { lastTop.set(el, el.scrollTop); return; }
+      const prev = lastTop.get(el) || 0;
+      const cur = el.scrollTop;
+      lastTop.set(el, cur);
+      if (cur <= 6) chromeShow();
+      else if (Math.abs(cur - prev) >= 6) chromeHide();
+      if (pane === panes.read) updateVisibleAyah();
+    }, true);
+  });
+  function measureHeads() {
+    Object.values(panes).forEach((p) => {
+      const h = p.querySelector(".pane-head");
+      if (h) p.style.setProperty("--ph", h.offsetHeight + "px");
+    });
+  }
+  window.addEventListener("resize", measureHeads);
+
+  /* ---------- রিডিং মোড: ট্যাপে ফুল স্ক্রিন, সোয়াইপে সূরা বদল ---------- */
+  (function setupReadGestures() {
+    const body = () => $("rdBody");
+    let sx = 0, sy = 0, st = 0, moved = false;
+    panes.read.addEventListener("touchstart", (e) => {
+      if (!e.target.closest("#rdBody") || e.touches.length !== 1) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); moved = false;
+    }, { passive: true });
+    panes.read.addEventListener("touchmove", (e) => {
+      if (!e.touches.length) return;
+      if (Math.abs(e.touches[0].clientX - sx) > 10 || Math.abs(e.touches[0].clientY - sy) > 10) moved = true;
+    }, { passive: true });
+    panes.read.addEventListener("touchend", (e) => {
+      if (!e.target.closest("#rdBody") || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) {
+        const next = dx < 0 ? readSurah + 1 : readSurah - 1;
+        if (next >= 1 && next <= 114) { readSurah = next; renderReading(true); showToast(`সূরা ${SURAHS[next - 1].bn}`); }
+        return;
+      }
+      if (!moved && Date.now() - st < 400 && !e.target.closest("button")) {
+        document.body.classList.toggle("scroll-hide-chrome");
+      }
+    }, { passive: true });
+    // ডেস্কটপ: ক্লিকে টগল
+    panes.read.addEventListener("click", (e) => {
+      if (e.pointerType === "touch" || "ontouchstart" in window) return;
+      if (e.target.closest("#rdBody") && !e.target.closest("button")) document.body.classList.toggle("scroll-hide-chrome");
+    });
+  })();
+
+  /* ---------- রিডিং মোড: অডিওর সাথে আরবি আয়াত ট্র্যাক ---------- */
+  function setNowChip(a) {
+    const chip = $("rdNowText");
+    if (!chip) return;
+    const meta = SURAHS[readSurah - 1];
+    chip.textContent = `সূরা ${meta.bn}` + (a ? ` • আয়াত ${bn(a)} / ${bn(meta.ayahs)}` : "");
+  }
+  function updateVisibleAyah() {
+    const body = $("rdBody");
+    if (!body || (state.isAudioPlaying && readSurah === state.surah)) return;
+    const rows = body.querySelectorAll(".rd-ayah");
+    const top = body.getBoundingClientRect().top + (document.body.classList.contains("scroll-hide-chrome") ? 40 : parseInt(getComputedStyle(panes.read).getPropertyValue("--ph")) || 130);
+    let found = 0;
+    for (const r of rows) { if (r.getBoundingClientRect().bottom > top + 10) { found = Number(r.dataset.a); break; } }
+    setNowChip(found || 1);
+  }
+  let lastTracked = 0;
+  function trackReading(scroll) {
+    if (currentTab !== "read") return;
+    const playing = !audioEl.paused && !audioEl.ended;
+    if ((playing || state.isAudioPlaying) && state.surah !== readSurah) {
+      readSurah = state.surah;
+      renderReading(true).then(() => trackReading(true));
+      return;
+    }
+    const body = $("rdBody");
+    if (!body) return;
+    const active = (readSurah === state.surah && (playing || audioEl.currentTime > 0)) ? state.ayah : 0;
+    body.querySelectorAll(".rd-ayah.playing").forEach((x) => x.classList.remove("playing"));
+    if (!active) return;
+    const row = body.querySelector(`.rd-ayah[data-a="${active}"]`);
+    if (!row) return;
+    row.classList.add("playing");
+    setNowChip(active);
+    if (scroll || active !== lastTracked) {
+      lastTracked = active;
+      paneIgnoreUntil = Date.now() + 1100;
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+  ["loadstart", "play", "pause"].forEach((ev) => audioEl.addEventListener(ev, () => trackReading(false)));
+
+
+  /* ======================= শিক্ষা: কিভাবে কোরআন পড়তে হয় ======================= */
+  // L = অক্ষর, nm = আরবি নাম, bn = বাংলা নাম, c = বাংলা ধ্বনি (হরকতের উদাহরণের জন্য), sd = উচ্চারণ ইঙ্গিত, v = শুধু স্বর (হরকত-বাহক)
+  const LETTERS = [
+    { L: "ا", nm: "أَلِف", bn: "আলিফ", sd: "আ / অ (হরকত বসে না, সাথী অক্ষর)", v: 1 },
+    { L: "ب", nm: "بَاء", bn: "বা", c: "ব", sd: "ব" },
+    { L: "ت", nm: "تَاء", bn: "তা", c: "ত", sd: "ত" },
+    { L: "ث", nm: "ثَاء", bn: "ছা", c: "ছ", sd: "ইংরেজি th (think) / হালকা ছ" },
+    { L: "ج", nm: "جِيم", bn: "জীম", c: "জ", sd: "জ" },
+    { L: "ح", nm: "حَاء", bn: "হা", c: "হ", sd: "গলার ভেতর থেকে মোটা হ" },
+    { L: "خ", nm: "خَاء", bn: "খা", c: "খ", sd: "গলা থেকে ঘন খ (ঘর্ষণ)" },
+    { L: "د", nm: "دَال", bn: "দাল", c: "দ", sd: "দ" },
+    { L: "ذ", nm: "ذَال", bn: "যাল", c: "য", sd: "ইংরেজি th (the) / হালকা য" },
+    { L: "ر", nm: "رَاء", bn: "রা", c: "র", sd: "র" },
+    { L: "ز", nm: "زَاي", bn: "যা", c: "য", sd: "ইংরেজি z" },
+    { L: "س", nm: "سِين", bn: "সীন", c: "স", sd: "স (চিকন)" },
+    { L: "ش", nm: "شِين", bn: "শীন", c: "শ", sd: "শ" },
+    { L: "ص", nm: "صَاد", bn: "ছোয়াদ", c: "ছ", sd: "ভারী/মোটা স" },
+    { L: "ض", nm: "ضَاد", bn: "দ্বোয়াদ", c: "দ্ব", sd: "ভারী/মোটা দ" },
+    { L: "ط", nm: "طَاء", bn: "ত্বোয়া", c: "ত্ব", sd: "ভারী/মোটা ত" },
+    { L: "ظ", nm: "ظَاء", bn: "জ্বোয়া", c: "জ্ব", sd: "ভারী/মোটা য" },
+    { L: "ع", nm: "عَيْن", bn: "আইন", sd: "গলার গভীর থেকে আ/ই/উ", v: 1 },
+    { L: "غ", nm: "غَيْن", bn: "গাইন", c: "গ", sd: "গলা থেকে ঘন গ (গড়গড়)" },
+    { L: "ف", nm: "فَاء", bn: "ফা", c: "ফ", sd: "ফ" },
+    { L: "ق", nm: "قَاف", bn: "ক্বাফ", c: "ক্ব", sd: "গলার শেষ থেকে মোটা ক" },
+    { L: "ك", nm: "كَاف", bn: "কাফ", c: "ক", sd: "ক (চিকন)" },
+    { L: "ل", nm: "لَام", bn: "লাম", c: "ল", sd: "ল" },
+    { L: "م", nm: "مِيم", bn: "মীম", c: "ম", sd: "ম" },
+    { L: "ن", nm: "نُون", bn: "নূন", c: "ন", sd: "ন" },
+    { L: "و", nm: "وَاو", bn: "ওয়াও", c: "ওয়", sd: "ওয়" },
+    { L: "ه", nm: "هَاء", bn: "হা", c: "হ", sd: "হালকা হ (মুখ থেকে)" },
+    { L: "ء", nm: "هَمْزَة", bn: "হামযাহ", sd: "কণ্ঠ থামিয়ে আ/ই/উ", v: 1 },
+    { L: "ي", nm: "يَاء", bn: "ইয়া", c: "ইয়", sd: "ই / ইয়" }
+  ];
+  let lnSel = 1; // নির্বাচিত অক্ষর (ب)
+
+  const F = "َ", K = "ِ", D = "ُ", FT = "ً", KT = "ٍ", DT = "ٌ", SK = "ْ", SH = "ّ";
+  function sylRows(it) {
+    const L = it.L;
+    const bnv = (kind) => {
+      if (it.v) return ({ f: "আ", k: "ই", d: "উ", ft: "আন", kt: "ইন", dt: "উন" })[kind];
+      return ({ f: it.c + "া", k: it.c + "ি", d: it.c + "ু", ft: it.c + "ান", kt: it.c + "িন", dt: it.c + "ুন" })[kind];
+    };
+    const rows = [
+      { t: "জবর (যবর)", a: L + F, b: bnv("f"), n: "ছোট আ-কার" },
+      { t: "জের (যের)", a: L + K, b: bnv("k"), n: "ছোট ই-কার" },
+      { t: "পেশ", a: L + D, b: bnv("d"), n: "ছোট উ-কার" },
+      { t: "জোড়া জবর", a: L + FT, b: bnv("ft"), n: "আন" },
+      { t: "জোড়া জের", a: L + KT, b: bnv("kt"), n: "ইন" },
+      { t: "জোড়া পেশ", a: L + DT, b: bnv("dt"), n: "উন" }
+    ];
+    if (!it.v) {
+      rows.push({ t: "সুকুন (সাকিন)", a: "أ" + F + L + SK, b: "আ" + it.c + "্", n: "স্বরহীন, আগের অক্ষরের সাথে মিশে" });
+      rows.push({ t: "তাশদীদ (দ্বিত্ব)", a: "أ" + F + L + SH + F, b: "আ" + it.c + "্" + it.c + "া", n: "অক্ষর দুইবার, জোর দিয়ে" });
+    }
+    return rows;
+  }
+
+  function speak(text, rate) {
+    try {
+      if (!("speechSynthesis" in window)) { showToast("এই ব্রাউজারে ভয়েস সাপোর্ট নেই"); return; }
+      if (!audioEl.paused) audioEl.pause();
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ar-SA";
+      u.rate = rate || 0.55;
+      const v = window.speechSynthesis.getVoices().find((x) => /^ar/i.test(x.lang));
+      if (v) u.voice = v;
+      else if (window.speechSynthesis.getVoices().length) showToast("ফোনে আরবি ভয়েস নেই: সেটিংস > টেক্সট-টু-স্পিচ-এ Arabic যোগ করুন");
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function buildLearnPane() {
+    const sec = (h, body) => `<div class="ln-sec"><div class="ln-h">${h}</div>${body}</div>`;
+    panes.learn.innerHTML = `
+      <div class="pane-head"><div style="display:flex;align-items:center;gap:8px"><button class="ln-back" id="lnBack">← ফিরে যান</button>
+        <div class="pane-title" style="font-size:16px">🎓 কোরআন পড়া শিখুন</div></div>
+        <div class="pane-sub">নতুনদের জন্য: অক্ষর → হরকত → নিয়ম। যেকোনো অক্ষর বা চিহ্নে ট্যাপ করলে ভয়েস শোনাবে 🔊</div></div>
+      <div class="pane-body" id="lnBody">
+        ${sec("১. কোরআন পড়ার মূল নিয়ম", `<ol class="ln-list">
+          <li>আরবি লেখা <b>ডান থেকে বামে</b> পড়তে হয়।</li>
+          <li>প্রথমে <b>২৯টি আরবি অক্ষর</b> চিনুন ও সঠিক উচ্চারণস্থান (মাখরাজ) থেকে পড়ুন।</li>
+          <li>তারপর <b>হরকত</b> (জবর, জের, পেশ) শিখুন — এগুলো অক্ষরের উচ্চারণ ঠিক করে।</li>
+          <li>এরপর <b>তানউইন, সুকুন, তাশদীদ ও মাদ্দ</b> (টানা) শিখুন।</li>
+          <li>আয়াত পড়ার সময় <b>ধীরে ও স্পষ্ট</b> পড়ুন, তাড়াহুড়া করবেন না (তারতীল)।</li>
+          <li>আয়াতের শেষে সংখ্যাসহ গোল চিহ্ন (যেমন <span class="ayah-end-badge" style="font-size:18px">١</span>) এলে থামুন।</li>
+          <li>শুরুতে একজন শিক্ষক বা ক্বারীর তিলাওয়াত <b>শুনে শুনে</b> শিখুন।</li></ol>
+          <div class="ln-note">দ্রষ্টব্য: নিচের ভয়েস আপনার ফোনের আরবি টেক্সট-টু-স্পিচ (কম্পিউটারাইজড) ভয়েস। শুধু প্রাথমিক ধারণার জন্য। নির্ভুল উচ্চারণের জন্য নিচের "রিডিং" ট্যাবে ক্বারীর আসল তিলাওয়াত শুনুন (▶ শুনুন) ও শিক্ষকের কাছে শিখুন।</div>`)}
+        ${sec("২. আরবি বর্ণমালা (২৯টি অক্ষর) 🔊", `<div class="ln-p">অক্ষরে ট্যাপ করুন — নাম শোনা যাবে। ডান থেকে বামে সাজানো।</div>
+          <div class="ln-grid" id="lnLetters">${LETTERS.map((it, i) => `<div class="ln-card ${i === lnSel ? "sel" : ""}" data-i="${i}">
+            <div class="ln-ar">${it.L}</div><div class="ln-nm">${it.bn}</div><div class="ln-sd">${it.sd}</div></div>`).join("")}</div>
+          <div class="ln-note">ভারী (মোটা) অক্ষর ৭টি: <b>خ ص ض غ ط ق ظ</b> — মুখ ভরে মোটা সুরে পড়তে হয়। বাকিগুলো চিকন।</div>`)}
+        ${sec("৩. হরকত ও চিহ্ন — অক্ষর বেছে শিখুন 🔊", `<div class="ln-p">নিচে অক্ষর বাছুন (অথবা উপরের বর্ণমালা থেকে ট্যাপ করুন)। তারপর প্রতিটি হরকতে ট্যাপ করে শুনুন।</div>
+          <select class="ln-sel" id="lnPick">${LETTERS.map((it, i) => `<option value="${i}" ${i === lnSel ? "selected" : ""}>${it.L}  —  ${it.bn}</option>`).join("")}</select>
+          <div class="ln-sylgrid" id="lnSyl"></div>`)}
+        ${sec("৪. হরকতের পরিচয়", `<ul class="ln-list">
+          <li><span class="ln-sym">ـَ</span> <b>জবর (ফাতহা)</b> — অক্ষরের উপরে ছোট দাগ; ছোট "আ" শব্দ। যেমন: <b>بَ = বা (ছোট)</b></li>
+          <li><span class="ln-sym">ـِ</span> <b>জের (কাসরা)</b> — অক্ষরের নিচে দাগ; "ই"। যেমন: <b>بِ = বি</b></li>
+          <li><span class="ln-sym">ـُ</span> <b>পেশ (দ্বাম্মা)</b> — উপরে ছোট "و" আকৃতি; "উ"। যেমন: <b>بُ = বু</b></li>
+          <li><span class="ln-sym">ـً ـٍ ـٌ</span> <b>তানউইন (জোড়া হরকত)</b> — শব্দের শেষে; জোড়া জবর = "আন", জোড়া জের = "ইন", জোড়া পেশ = "উন"।</li>
+          <li><span class="ln-sym">ـْ</span> <b>সুকুন (জযম)</b> — স্বরহীন। অক্ষরটি আগের অক্ষরের সাথে মিলিয়ে পড়ুন। যেমন: <b>أَبْ = আব্</b></li>
+          <li><span class="ln-sym">ـّ</span> <b>তাশদীদ</b> — অক্ষর দুইবার; জোর দিয়ে। যেমন: <b>رَبَّ = রাব্বা</b></li>
+          <li><span class="ln-sym">ـٰ ـٖ ـٗ</span> <b>খাড়া জবর, খাড়া জের, উল্টা পেশ</b> — টেনে পড়তে হয় (মাদ্দ)।</li></ul>`)}
+        ${sec("৫. মাদ্দ (টেনে পড়া) 🔊", `<div class="ln-p">জবরের পরে <b>আলিফ ا</b>, জেরের পরে <b>ইয়া ي (সাকিন)</b>, পেশের পরে <b>ওয়াও و (সাকিন)</b> এলে সুর <b>২ আলিফ (প্রায় ২ মাত্রা)</b> টেনে পড়তে হয়।</div>
+          <div class="ln-sylgrid" id="lnMadd"></div>`)}
+        ${sec("৬. তাজবীদের প্রাথমিক নিয়ম", `<ul class="ln-list">
+          <li><b>নূন সাকিন / তানউইন</b>-এর পরে অক্ষর অনুযায়ী ৪ নিয়ম: <b>ইযহার</b> (স্পষ্ট), <b>ইদগাম</b> (মিলিয়ে), <b>ইকলাব</b> (ম-এ রূপান্তর), <b>ইখফা</b> (গোপন)।</li>
+          <li><b>গুন্নাহ</b> — নাক দিয়ে প্রায় ২ মাত্রা সুর; যেমন <b>ন্ ও ম্ তাশদীদ</b>-এ। (এই অ্যাপে গুন্নাহ কমলা রঙে দেখানো হয়।)</li>
+          <li><b>কলকলা</b> — <b>ق ط ب ج د</b> সাকিন হলে হালকা ঝংকার দিয়ে পড়তে হয়।</li>
+          <li><b>মোটা ও চিকন</b> — ভারী ৭ অক্ষর মোটা সুরে, বাকিগুলো চিকন সুরে।</li>
+          <li><b>থামার চিহ্ন (ওয়াকফ)</b>: <span class="ln-sym">م</span> অবশ্যই থামুন, <span class="ln-sym">لا</span> থামবেন না, <span class="ln-sym">ج</span> থামা ও না-থামা দুটোই জায়েয, <span class="ln-sym">ۖ ۗ</span> থামা উত্তম/থামা না থামা সমান ইত্যাদি।</li></ul>
+          <div class="ln-note">তাজবীদের বিস্তারিত নিয়ম ও অনুশীলনের জন্য একজন যোগ্য শিক্ষকের কাছে শিখুন।</div>`)}
+        ${sec("৭. অনুশীলনের ধাপ", `<ol class="ln-list"><li>প্রতিদিন ৫–১০ মিনিট অক্ষর চেনা।</li><li>অক্ষর + জবর/জের/পেশ পড়ুন।</li><li>ছোট সূরা (আল-ফাতিহা, আল-ইখলাস) অডিও শুনে শুনে পড়ুন: "রিডিং" ট্যাবে ▶ শুনুন।</li><li>"অডিও বুক" ট্যাবে একটানা তিলাওয়াত শুনুন।</li></ol>`)}
+      </div>`;
+    $("lnBack").addEventListener("click", () => switchTab("home"));
+    $("lnLetters").addEventListener("click", (e) => {
+      const c = e.target.closest(".ln-card");
+      if (!c) return;
+      const i = Number(c.dataset.i);
+      lnSel = i;
+      $("lnLetters").querySelectorAll(".ln-card").forEach((x) => x.classList.toggle("sel", Number(x.dataset.i) === i));
+      $("lnPick").value = i;
+      renderSyl();
+      speak(LETTERS[i].nm);
+    });
+    $("lnPick").addEventListener("change", (e) => {
+      lnSel = Number(e.target.value);
+      $("lnLetters").querySelectorAll(".ln-card").forEach((x) => x.classList.toggle("sel", Number(x.dataset.i) === lnSel));
+      renderSyl();
+    });
+    $("lnSyl").addEventListener("click", sylClick);
+    $("lnMadd").addEventListener("click", sylClick);
+    renderSyl();
+  }
+  function sylClick(e) {
+    const s = e.target.closest("[data-say]");
+    if (s) speak(s.dataset.say);
+  }
+  function renderSyl() {
+    const it = LETTERS[lnSel];
+    $("lnSyl").innerHTML = sylRows(it).map((r) => `<div class="ln-syl" data-say="${r.a}">
+      <div class="ln-ar">${r.a}</div><div class="ln-bn">${r.b}</div><div class="ln-lbl">${r.t}</div></div>`).join("");
+    const base = it.v && it.L === "ا" ? LETTERS[1] : it; // আলিফ নিজে বাহক নয়
+    const c = base.v ? "" : base.c;
+    const m = [
+      { a: base.L + F + "ا", b: base.v ? "আ (টানা)" : c + "া (টানা)", t: "জবর + আলিফ" },
+      { a: base.L + K + "ي", b: base.v ? "ঈ (টানা)" : c + "ী (টানা)", t: "জের + ইয়া" },
+      { a: base.L + D + "و", b: base.v ? "ঊ (টানা)" : c + "ূ (টানা)", t: "পেশ + ওয়াও" }
+    ];
+    $("lnMadd").innerHTML = m.map((r) => `<div class="ln-syl" data-say="${r.a}"><div class="ln-ar">${r.a}</div><div class="ln-bn">${r.b}</div><div class="ln-lbl">${r.t}</div></div>`).join("");
+  }
+  function openLearn() {
+    currentTab = "learn";
+    chromeShowSafe();
+    document.body.classList.add("learn-open");
+    tabBar.querySelectorAll(".app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === "home"));
+    Object.keys(panes).forEach((k) => panes[k].classList.toggle("open", k === "learn"));
+    setTimeout(measureHeads, 30);
+  }
+  const lb = document.getElementById("learnBanner");
+  if (lb) lb.addEventListener("click", openLearn);
+  try { if ("speechSynthesis" in window) window.speechSynthesis.getVoices(); } catch (e) {}
+
   /* ---------- শুরু ---------- */
   buildAudioPane();
   buildReadPane();
+  buildLearnPane();
+  measureHeads();
   renderFavs();
   if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
   window.__quranTabs = { switchTab };
