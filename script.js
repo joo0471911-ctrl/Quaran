@@ -1947,6 +1947,558 @@
         state.ayah = 32;
       }
 
+      /* ===== নিচের ট্যাব বার (একই স্কোপে, তাই script.js এর সব ফাংশন পায়) ===== */
+/* ==========================================================================
+   নিচের ট্যাব বার: হোম (পড়া) • অডিও বুক • রিডিং মোড • পছন্দ • ডাউনলোড
+   (script.js এর পরে লোড হয়; script.js এর state, SURAHS, goToAyah ইত্যাদি ব্যবহার করে)
+   ========================================================================== */
+(function () {
+  "use strict";
+  if (typeof SURAHS === "undefined" || typeof state === "undefined") return;
+
+  /* ---------- সংরক্ষণ (localStorage) ---------- */
+  const FAV_KEY = "quran_fav_surahs_v1";
+  const AUDIO_DONE_KEY = "quran_audio_done_v1";
+  const LINKS_KEY = "quran_custom_links_v1";
+  const BOOK_CACHE = "quran-books-offline-v1";
+
+  function loadJSON(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  let favs = new Set(loadJSON(FAV_KEY, []));
+  let audioDone = new Set(loadJSON(AUDIO_DONE_KEY, []));
+  let customLinks = loadJSON(LINKS_KEY, []);
+  let readFontSize = 34;
+
+  const $ = (id) => document.getElementById(id);
+  const bn = (n) => toBnNum(n);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /* ---------- হাদীস ও তাফসীরের লিংক ---------- */
+  const HADITH_LINKS = [
+    ["সহীহ বুখারী", "https://sunnah.com/bukhari"],
+    ["সহীহ মুসলিম", "https://sunnah.com/muslim"],
+    ["সুনান আবু দাউদ", "https://sunnah.com/abudawud"],
+    ["জামে আত-তিরমিযী", "https://sunnah.com/tirmidhi"],
+    ["সুনান আন-নাসাঈ", "https://sunnah.com/nasai"],
+    ["সুনান ইবনে মাজাহ", "https://sunnah.com/ibnmajah"],
+    ["রিয়াদুস সালেহীন", "https://sunnah.com/riyadussalihin"],
+    ["বাংলা হাদীস (হাদীস বিডি)", "https://www.hadithbd.com/"]
+  ];
+  const TAFSIR_LINKS = [
+    ["আহসানুল বায়ান / বাংলা অনুবাদ (QuranEnc)", "https://quranenc.com/bn/browse/bengali_mokhtasar"],
+    ["তাফসীর সমূহ (Tafsir.app)", "https://tafsir.app/"],
+    ["কুরআন ডটকম (অনুবাদ ও তাফসীর)", "https://quran.com/"],
+    ["Tanzil — কুরআন টেক্সট ও বাংলা অনুবাদ ডাউনলোড", "https://tanzil.net/trans/"],
+    ["Alim.org — বাংলা কুরআন ও হাদীস", "https://www.alim.org/"]
+  ];
+
+  /* ---------- স্টাইল ---------- */
+  const css = document.createElement("style");
+  css.textContent = `
+    .app-tabs{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:720px;width:100%;height:58px;z-index:48;display:flex;
+      background:var(--bg-secondary);border-top:1px solid var(--border-subtle);box-shadow:0 -4px 18px rgba(0,0,0,.45)}
+    .app-tab{flex:1;border:0;background:transparent;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:2px;font-family:'Hind Siliguri',sans-serif;font-size:11px;font-weight:600;cursor:pointer;padding:4px 0}
+    .app-tab svg{width:23px;height:23px}
+    .app-tab.active{color:var(--accent-gold)}
+    .app-tab.active svg{filter:drop-shadow(0 0 6px rgba(234,179,8,.45))}
+    .bottom-dock{bottom:64px !important}
+    .reader-viewport{padding-bottom:208px !important}
+    .focus-restore-btn{bottom:74px !important}
+    .scroll-chrome-pill{bottom:72px !important}
+    body.focus-reading-mode .app-tabs{display:none !important}
+    body.scroll-hide-chrome:not(.focus-reading-mode) .app-tabs{display:flex}
+    .tab-pane{position:fixed;top:0;bottom:58px;left:0;right:0;margin:0 auto;max-width:720px;width:100%;z-index:42;display:none;flex-direction:column;
+      background:var(--bg-primary);color:var(--text-primary);font-family:'Hind Siliguri',sans-serif}
+    .tab-pane.open{display:flex}
+    .pane-head{flex:0 0 auto;padding:12px 14px 8px;border-bottom:1px solid var(--border-subtle);background:var(--bg-secondary)}
+    .pane-title{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--accent-gold)}
+    .pane-sub{font-size:12.5px;color:var(--text-muted);margin-top:2px}
+    .pane-search{width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-size:14.5px;outline:none}
+    .pane-body{flex:1 1 auto;overflow-y:auto;padding:8px 10px 190px;-webkit-overflow-scrolling:touch}
+    .ab-row{display:flex;align-items:center;gap:8px;padding:10px 8px;border-radius:12px;border:1px solid transparent;margin-bottom:6px;background:var(--bg-card)}
+    .ab-row.now{border-color:var(--accent-green);background:var(--accent-green-dim)}
+    .ab-num{width:34px;height:34px;border-radius:9px;background:var(--bg-band);color:var(--accent-green);font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}
+    .ab-info{flex:1;min-width:0;cursor:pointer}
+    .ab-name{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ab-meta{font-size:12px;color:var(--text-muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .ab-ar{font-family:var(--arabic-font);font-size:21px;color:var(--accent-gold);flex-shrink:0}
+    .ab-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border-subtle);background:var(--bg-secondary);color:var(--text-primary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:15px}
+    .ab-btn.play{background:var(--accent-green);color:#05140b;border-color:var(--accent-green)}
+    .ab-btn.fav.on{color:#ef4444;border-color:#ef4444}
+    .ab-btn.dl.done{color:var(--accent-green);border-color:var(--accent-green)}
+    .ab-btn:disabled{opacity:.5}
+    .rd-bar{display:flex;gap:6px;align-items:center;margin-top:8px}
+    .rd-bar select{flex:1;min-width:0;padding:8px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-weight:700;font-size:13.5px}
+    .rd-bar button{padding:7px 10px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-weight:700;cursor:pointer}
+    .rd-bismillah{text-align:center;font-family:var(--arabic-font);font-size:30px;color:var(--accent-gold);padding:14px 0 4px}
+    .rd-ayah{padding:16px 6px;border-bottom:1px solid var(--border-subtle)}
+    .rd-ar{direction:rtl;text-align:center;font-family:var(--arabic-font);line-height:2.1;color:var(--text-primary);word-spacing:5px}
+    .rd-bn{margin-top:10px;font-size:var(--bangla-size);line-height:1.75;color:var(--text-secondary);text-align:center}
+    .rd-tag{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:6px}
+    .rd-tag button{border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--accent-green);border-radius:999px;padding:3px 10px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
+    .dl-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;margin-bottom:12px}
+    .dl-title{font-size:15.5px;font-weight:700;color:var(--accent-green);margin-bottom:6px}
+    .dl-desc{font-size:13px;color:var(--text-secondary);line-height:1.6}
+    .dl-btn{width:100%;margin-top:10px;padding:11px 12px;border-radius:11px;border:1px solid var(--accent-green);background:var(--accent-green-dim);color:var(--accent-green);font-family:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+    .dl-btn.gold{border-color:var(--accent-gold);background:rgba(234,179,8,.12);color:var(--accent-gold)}
+    .dl-btn:disabled{opacity:.55}
+    .dl-prog{height:8px;border-radius:999px;background:var(--bg-band);overflow:hidden;margin-top:10px;display:none}
+    .dl-prog>div{height:100%;width:0;background:var(--accent-green);transition:width .2s}
+    .dl-status{margin-top:6px;font-size:12.5px;color:var(--text-muted);line-height:1.5}
+    .link-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border-subtle);font-size:14.5px}
+    .link-row:last-child{border-bottom:0}
+    .link-row a{flex:1;color:var(--text-primary);text-decoration:none;font-weight:600}
+    .link-row .go{color:var(--accent-gold);font-size:12.5px;font-weight:700;white-space:nowrap}
+    .link-in{width:100%;margin-top:6px;padding:9px 11px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--bg-secondary);color:var(--text-primary);font-family:inherit;font-size:14px}
+    .empty-note{padding:30px 10px;text-align:center;color:var(--text-muted);font-size:14px;line-height:1.7}
+  `;
+  document.head.appendChild(css);
+
+  /* ---------- আইকন ---------- */
+  const ICON = {
+    home: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z" fill="currentColor"/>',
+    audio: '<path d="M4 5h4v14H4zM10 5h4v14h-4z" fill="currentColor"/><path d="M16 6l4 1.2-3.2 12L13 18z" fill="currentColor"/>',
+    read: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="currentColor" stroke-width="2"/>',
+    heart: '<path d="M12 20.5s-8-4.8-8-10.6A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8 2.6c0 5.8-8 10.6-8 10.6z" fill="currentColor"/>',
+    dl: '<path d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+  };
+  const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+
+  /* ---------- ট্যাব বার ও প্যানেল তৈরি ---------- */
+  const TABS = [
+    ["home", "পড়া", "home"],
+    ["audio", "অডিও বুক", "audio"],
+    ["read", "রিডিং", "read"],
+    ["fav", "পছন্দ", "heart"],
+    ["dl", "ডাউনলোড", "dl"]
+  ];
+  const tabBar = document.createElement("nav");
+  tabBar.className = "app-tabs";
+  tabBar.setAttribute("aria-label", "প্রধান মেনু");
+  tabBar.innerHTML = TABS.map(([id, label, ic]) =>
+    `<button class="app-tab${id === "home" ? " active" : ""}" data-tab="${id}" aria-label="${label}">${svg(ic)}<span>${label}</span></button>`).join("");
+  document.body.appendChild(tabBar);
+
+  const panes = {};
+  ["audio", "read", "fav", "dl"].forEach((id) => {
+    const p = document.createElement("section");
+    p.className = "tab-pane";
+    p.id = "pane-" + id;
+    document.body.appendChild(p);
+    panes[id] = p;
+  });
+
+  let currentTab = "home";
+  function switchTab(id) {
+    currentTab = id;
+    tabBar.querySelectorAll(".app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+    Object.keys(panes).forEach((k) => panes[k].classList.toggle("open", k === id));
+    if (state.settings.focusReadingMode && id !== "home") toggleFocusReadingMode(false);
+    if (id === "audio") renderAudioRows();
+    if (id === "read") renderReading();
+    if (id === "fav") renderFavs();
+    if (id === "dl") renderDownloads();
+    if (id === "home") window.scrollTo({ top: 0 });
+  }
+  tabBar.addEventListener("click", (e) => {
+    const b = e.target.closest(".app-tab");
+    if (b) switchTab(b.dataset.tab);
+  });
+
+  /* ---------- সাধারণ: পছন্দ টগল ---------- */
+  function toggleFav(n) {
+    if (favs.has(n)) favs.delete(n); else favs.add(n);
+    saveJSON(FAV_KEY, Array.from(favs));
+    if (currentTab === "audio") refreshAudioRows();
+    if (currentTab === "fav") renderFavs();
+    if (currentTab === "read") updateReadFavBtn();
+  }
+
+  function openInReader(s, a) {
+    switchTab("home");
+    goToAyah(s, a || 1, "left", false);
+  }
+
+  /* ---------- অডিও সংরক্ষণ সহায়ক ---------- */
+  async function cacheAyahAudio(cache, s, a) {
+    const key = `https://offline-quran.local/alafasy/${pad3(s)}${pad3(a)}.mp3`;
+    if (await cache.match(key)) return true;
+    const urls = getAlafasyAudioUrls(s, a);
+    for (const u of urls) {
+      try {
+        const r = await fetch(u);
+        if (r.ok) { await cache.put(key, r); return true; }
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  /* একটি সূরার টেক্সট + অডিও সংরক্ষণ। onProgress(done,total) */
+  async function saveSurahOffline(n, withAudio, onProgress, shouldStop) {
+    await loadSurahData(n);
+    if (!withAudio) return true;
+    if (!("caches" in window)) return false;
+    const cache = await caches.open(AUDIO_CACHE_NAME);
+    const total = SURAHS[n - 1].ayahs;
+    let done = 0, failed = 0, next = 1;
+    async function worker() {
+      while (next <= total && !(shouldStop && shouldStop())) {
+        const a = next++;
+        const ok = await cacheAyahAudio(cache, n, a);
+        if (!ok) failed++;
+        done++;
+        if (onProgress) onProgress(done, total);
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    if (!failed && !(shouldStop && shouldStop())) {
+      audioDone.add(n);
+      saveJSON(AUDIO_DONE_KEY, Array.from(audioDone));
+      return true;
+    }
+    return false;
+  }
+
+  /* ======================= ২. অডিও বুক ======================= */
+  let audioQuery = "";
+  function buildAudioPane() {
+    panes.audio.innerHTML = `
+      <div class="pane-head">
+        <div class="pane-title">🎧 অডিও বুক</div>
+        <div class="pane-sub">ক্বারী মিশারি রশিদ আল-আফাসি • ▶ চাপলে সূরাটি প্রথম আয়াত থেকে একটানা চলবে</div>
+        <input class="pane-search" id="abSearch" placeholder="সূরার নাম বা নম্বর খুঁজুন..." />
+      </div>
+      <div class="pane-body" id="abList"></div>`;
+    $("abSearch").addEventListener("input", (e) => { audioQuery = e.target.value; renderAudioRows(); });
+    $("abList").addEventListener("click", onAudioClick);
+  }
+
+  function renderAudioRows() {
+    const q = audioQuery.trim().toLowerCase();
+    const list = SURAHS.filter((s) => !q || s.bn.toLowerCase().includes(q) || s.ar.includes(q) || String(s.n) === q || bn(s.n) === q);
+    $("abList").innerHTML = list.map((s) => `
+      <div class="ab-row" data-n="${s.n}">
+        <div class="ab-num">${bn(s.n)}</div>
+        <div class="ab-info" data-act="open">
+          <div class="ab-name">${s.bn}</div>
+          <div class="ab-meta"><span>${s.type} • ${bn(s.ayahs)} আয়াত</span><span class="ab-off"></span></div>
+        </div>
+        <div class="ab-ar">${s.ar}</div>
+        <button class="ab-btn dl" data-act="dl" title="অডিও + টেক্সট অফলাইনে সেভ">⬇</button>
+        <button class="ab-btn fav" data-act="fav" title="পছন্দ">♥</button>
+        <button class="ab-btn play" data-act="play" title="সূরা শুনুন">▶</button>
+      </div>`).join("") || '<div class="empty-note">কোনো সূরা পাওয়া যায়নি</div>';
+    refreshAudioRows();
+  }
+
+  function refreshAudioRows() {
+    const playing = !audioEl.paused && !audioEl.ended;
+    $("abList").querySelectorAll(".ab-row").forEach((row) => {
+      const n = Number(row.dataset.n);
+      const isNow = n === state.surah && playing;
+      row.classList.toggle("now", n === state.surah && (playing || audioEl.currentTime > 0));
+      row.querySelector(".play").textContent = isNow ? "❚❚" : "▶";
+      row.querySelector(".fav").classList.toggle("on", favs.has(n));
+      const dl = row.querySelector(".dl");
+      const done = audioDone.has(n);
+      dl.classList.toggle("done", done);
+      dl.textContent = done ? "✓" : "⬇";
+      row.querySelector(".ab-off").textContent = done ? "✓ অফলাইন অডিও" : (state.savedSurahsSet.has(n) ? "✓ টেক্সট অফলাইন" : "");
+    });
+  }
+
+  async function onAudioClick(e) {
+    const t = e.target.closest("[data-act]");
+    if (!t) return;
+    const row = t.closest(".ab-row");
+    const n = Number(row.dataset.n);
+    const act = t.dataset.act;
+    if (act === "fav") return toggleFav(n);
+    if (act === "open") return openInReader(n, 1);
+    if (act === "play") {
+      if (n === state.surah && (audioEl.currentTime > 0 || state.isAudioPlaying)) {
+        return toggleAudioPlayback();
+      }
+      state.settings.autoPlayNext = true;
+      goToAyah(n, 1, null, true);
+      showToast(`সূরা ${SURAHS[n - 1].bn} শুরু হচ্ছে`);
+      return;
+    }
+    if (act === "dl") {
+      if (audioDone.has(n)) return showToast("এই সূরা আগেই অফলাইনে সেভ আছে");
+      if (!navigator.onLine) return showToast("ডাউনলোডের জন্য ইন্টারনেট দরকার");
+      t.disabled = true;
+      t.textContent = "0%";
+      const ok = await saveSurahOffline(n, true, (d, tot) => { t.textContent = Math.round((d / tot) * 100) + "%"; });
+      t.disabled = false;
+      showToast(ok ? `✓ সূরা ${SURAHS[n - 1].bn} অফলাইনে সেভ হয়েছে` : "কিছু আয়াত ডাউনলোড হয়নি, আবার চেষ্টা করুন");
+      if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
+      refreshAudioRows();
+    }
+  }
+  ["play", "pause", "ended", "loadstart"].forEach((ev) => audioEl.addEventListener(ev, () => { if (currentTab === "audio") refreshAudioRows(); }));
+
+  /* ======================= ৩. রিডিং মোড ======================= */
+  let readSurah = 1;
+  let readToken = 0;
+  function buildReadPane() {
+    panes.read.innerHTML = `
+      <div class="pane-head">
+        <div class="pane-title">📖 রিডিং মোড</div>
+        <div class="pane-sub">পুরো সূরা: আরবি ও বাংলা অনুবাদ একসাথে</div>
+        <div class="rd-bar">
+          <select id="rdSurah" aria-label="সূরা">${SURAHS.map((s) => `<option value="${s.n}">${bn(s.n)}. ${s.bn} (${bn(s.ayahs)})</option>`).join("")}</select>
+          <button id="rdMinus" aria-label="লেখা ছোট">A-</button>
+          <button id="rdPlus" aria-label="লেখা বড়">A+</button>
+          <button id="rdFav" aria-label="পছন্দ">♥</button>
+        </div>
+      </div>
+      <div class="pane-body" id="rdBody"></div>`;
+    $("rdSurah").addEventListener("change", (e) => { readSurah = Number(e.target.value); renderReading(true); });
+    $("rdMinus").addEventListener("click", () => { readFontSize = Math.max(22, readFontSize - 4); applyReadFont(); });
+    $("rdPlus").addEventListener("click", () => { readFontSize = Math.min(72, readFontSize + 4); applyReadFont(); });
+    $("rdFav").addEventListener("click", () => toggleFav(readSurah));
+    $("rdBody").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-play]");
+      if (b) { state.settings.autoPlayNext = true; goToAyah(readSurah, Number(b.dataset.play), null, true); showToast("তিলাওয়াত চলছে (নিচের প্লেয়ার)"); }
+    });
+  }
+  function applyReadFont() { document.querySelectorAll("#rdBody .rd-ar").forEach((el) => { el.style.fontSize = readFontSize + "px"; }); }
+  function updateReadFavBtn() { const b = $("rdFav"); if (b) { b.style.color = favs.has(readSurah) ? "#ef4444" : ""; b.style.borderColor = favs.has(readSurah) ? "#ef4444" : ""; } }
+
+  async function renderReading(force) {
+    const my = ++readToken;
+    if (!force && readSurah === 1 && state.surah !== 1) readSurah = state.surah;
+    else if (!force) readSurah = state.surah;
+    $("rdSurah").value = readSurah;
+    updateReadFavBtn();
+    const body = $("rdBody");
+    body.innerHTML = '<div class="empty-note">লোড হচ্ছে...</div>';
+    const verses = await loadSurahData(readSurah);
+    if (my !== readToken) return;
+    const meta = SURAHS[readSurah - 1];
+    let html = "";
+    if (readSurah !== 1 && readSurah !== 9) html += '<div class="rd-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
+    for (let a = 1; a <= meta.ayahs; a++) {
+      const v = verses[a];
+      if (!v) continue;
+      html += `<div class="rd-ayah">
+        <div class="rd-tag"><span>${meta.bn} • আয়াত ${bn(a)}</span><button data-play="${a}">▶ শুনুন</button></div>
+        <div class="rd-ar">${v.arabic} <span class="ayah-end-badge">${toArNum(a)}</span></div>
+        <div class="rd-bn">${esc(v.translation)}</div></div>`;
+    }
+    body.innerHTML = html || '<div class="empty-note">এই সূরা লোড করা যায়নি। ইন্টারনেট চালু করে আবার চেষ্টা করুন।</div>';
+    applyReadFont();
+    body.scrollTop = 0;
+  }
+
+  /* ======================= ৪. পছন্দ ======================= */
+  function renderFavs() {
+    const favList = Array.from(favs).sort((a, b) => a - b);
+    const bms = (state.bookmarks || []).slice();
+    let html = `<div class="pane-head"><div class="pane-title">♥ আমার পছন্দ</div>
+      <div class="pane-sub">সূরার ♥ চিহ্ন দিয়ে পছন্দের সূরা এখানে জমা হয়; বুকমার্ক করা আয়াতও এখানে</div></div><div class="pane-body">`;
+    html += '<div class="dl-title" style="margin:6px 4px">পছন্দের সূরা</div>';
+    html += favList.length ? favList.map((n) => {
+      const s = SURAHS[n - 1];
+      return `<div class="ab-row" data-n="${n}"><div class="ab-num">${bn(n)}</div>
+        <div class="ab-info" data-act="open"><div class="ab-name">${s.bn}</div><div class="ab-meta">${s.type} • ${bn(s.ayahs)} আয়াত</div></div>
+        <div class="ab-ar">${s.ar}</div>
+        <button class="ab-btn fav on" data-act="fav">♥</button>
+        <button class="ab-btn play" data-act="play">▶</button></div>`;
+    }).join("") : '<div class="empty-note">এখনো কোনো পছন্দের সূরা নেই।<br>"অডিও বুক" বা "রিডিং" ট্যাবে ♥ চাপুন।</div>';
+    html += '<div class="dl-title" style="margin:14px 4px 6px">বুকমার্ক করা আয়াত</div>';
+    html += bms.length ? bms.map((k) => {
+      const [s, a] = k.split(":").map(Number);
+      const m = SURAHS[s - 1];
+      if (!m) return "";
+      return `<div class="ab-row" data-s="${s}" data-a="${a}"><div class="ab-num">${bn(s)}</div>
+        <div class="ab-info" data-act="goto"><div class="ab-name">${m.bn}</div><div class="ab-meta">আয়াত ${bn(a)}</div></div>
+        <div class="ab-ar">${m.ar}</div></div>`;
+    }).join("") : '<div class="empty-note">কোনো বুকমার্ক নেই। পড়ার পাতার ☆ চাপুন।</div>';
+    html += "</div>";
+    panes.fav.innerHTML = html;
+  }
+  panes.fav.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-act]");
+    if (!t) return;
+    const row = t.closest(".ab-row");
+    if (t.dataset.act === "goto") return openInReader(Number(row.dataset.s), Number(row.dataset.a));
+    const n = Number(row.dataset.n);
+    if (t.dataset.act === "fav") return toggleFav(n);
+    if (t.dataset.act === "open") return openInReader(n, 1);
+    if (t.dataset.act === "play") { state.settings.autoPlayNext = true; goToAyah(n, 1, null, true); showToast(`সূরা ${SURAHS[n - 1].bn} শুরু হচ্ছে`); }
+  });
+
+  /* ======================= ৫. ডাউনলোড ======================= */
+  let allAudioRunning = false, stopAll = false;
+
+  function linkRows(arr) {
+    return arr.map(([t, u]) => `<div class="link-row"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a><span class="go">খুলুন ↗</span></div>`).join("");
+  }
+  function customRows() {
+    if (!customLinks.length) return '<div class="dl-desc" style="padding:6px 0">এখনো নিজের কোনো লিংক যোগ করেননি।</div>';
+    return customLinks.map((c, i) => `<div class="link-row"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a>
+      <button class="ab-btn dl ${c.cached ? "done" : ""}" data-cl="save" data-i="${i}" title="অফলাইনে সংরক্ষণ">${c.cached ? "✓" : "⬇"}</button>
+      ${c.cached ? `<button class="ab-btn" data-cl="open" data-i="${i}" title="অফলাইন খুলুন">📂</button>` : ""}
+      <button class="ab-btn" data-cl="del" data-i="${i}" title="মুছুন">✕</button></div>`).join("");
+  }
+
+  async function storageText() {
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const e = await navigator.storage.estimate();
+        const mb = (x) => Math.round(x / 1048576);
+        return `ফোনে ব্যবহার: ${bn(mb(e.usage || 0))} MB • বরাদ্দ জায়গা: প্রায় ${bn(mb(e.quota || 0))} MB`;
+      }
+    } catch (e) {}
+    return "";
+  }
+
+  async function renderDownloads() {
+    const savedText = (await getSavedSurahNumbers()).length;
+    panes.dl.innerHTML = `
+      <div class="pane-head"><div class="pane-title">⬇ অফলাইন ডাউনলোড</div>
+        <div class="pane-sub" id="dlStorage"></div></div>
+      <div class="pane-body">
+        <div class="dl-card">
+          <div class="dl-title">সম্পূর্ণ কুরআন — লেখা (আরবি + বাংলা অনুবাদ + তাফসীর)</div>
+          <div class="dl-desc">একবারে ১১৪ সূরার সব লেখা ফোনে সেভ হবে। এরপর ইন্টারনেট ছাড়াই পড়তে পারবেন। সেভ হয়েছে: <b id="dlTextCount">${bn(savedText)}</b> / ১১৪ সূরা।</div>
+          <button class="dl-btn" id="dlAllText">⬇ সব সূরার লেখা অফলাইনে সেভ করুন</button>
+          <div class="dl-prog" id="dlProgText"><div></div></div><div class="dl-status" id="dlStatText"></div>
+        </div>
+        <div class="dl-card">
+          <div class="dl-title">সম্পূর্ণ কুরআন — অডিও (মিশারি আল-আফাসি)</div>
+          <div class="dl-desc">১১৪ সূরার সব আয়াতের অডিও সেভ হবে। এটি বড় (আনুমানিক ৫০০–৬০০ MB), তাই ওয়াইফাই ও যথেষ্ট জায়গা থাকলে করুন। মাঝপথে থামালে পরে আবার চাপলে যেখানে বাকি সেখান থেকে চলবে। সম্পূর্ণ সেভ: <b id="dlAudioCount">${bn(audioDone.size)}</b> / ১১৪ সূরা।</div>
+          <button class="dl-btn gold" id="dlAllAudio">⬇ সব সূরার অডিও অফলাইনে সেভ করুন</button>
+          <div class="dl-prog" id="dlProgAudio"><div></div></div><div class="dl-status" id="dlStatAudio"></div>
+        </div>
+        <div class="dl-card">
+          <div class="dl-title">হাদীসের বই</div>
+          <div class="dl-desc">বইগুলো অনলাইনে নতুন ট্যাবে খুলবে।</div>
+          ${linkRows(HADITH_LINKS)}
+        </div>
+        <div class="dl-card">
+          <div class="dl-title">তাফসীর ও কুরআন সম্পদ</div>
+          ${linkRows(TAFSIR_LINKS)}
+        </div>
+        <div class="dl-card">
+          <div class="dl-title">আমার বই / তাফসীরের লিংক</div>
+          <div class="dl-desc">কোনো PDF বা বইয়ের লিংক এখানে যোগ করুন। ⬇ চাপলে চেষ্টা করবে অফলাইনে সেভ করতে (কিছু সাইট অনুমতি দেয় না — তখন ব্রাউজারের ডাউনলোড ব্যবহার করুন)।</div>
+          <input class="link-in" id="clTitle" placeholder="বইয়ের নাম (যেমন: সহীহ বুখারী PDF)" />
+          <input class="link-in" id="clUrl" inputmode="url" placeholder="https://..." />
+          <button class="dl-btn gold" id="clAdd">+ লিংক যোগ করুন</button>
+          <div id="clList" style="margin-top:8px">${customRows()}</div>
+          <div class="dl-status" id="clStat"></div>
+        </div>
+      </div>`;
+    storageText().then((t) => { const el = $("dlStorage"); if (el) el.textContent = t || "অফলাইনে সংরক্ষণের ব্যবস্থাপনা"; });
+    $("dlAllText").addEventListener("click", downloadAllText);
+    $("dlAllAudio").addEventListener("click", downloadAllAudio);
+    $("clAdd").addEventListener("click", addCustomLink);
+    $("clList").addEventListener("click", onCustomClick);
+  }
+
+  async function downloadAllText() {
+    if (!navigator.onLine) return showToast("ডাউনলোডের জন্য ইন্টারনেট দরকার");
+    const btn = $("dlAllText"), bar = $("dlProgText"), fill = bar.firstElementChild, st = $("dlStatText");
+    btn.disabled = true; bar.style.display = "block";
+    for (let s = 1; s <= 114; s++) {
+      await loadSurahData(s);
+      const pct = Math.round((s / 114) * 100);
+      fill.style.width = pct + "%";
+      st.textContent = `সেভ হচ্ছে: ${bn(s)} / ১১৪ সূরা (${bn(pct)}%)`;
+    }
+    btn.disabled = false;
+    st.textContent = "✓ ১১৪ সূরার লেখা অফলাইনে সেভ হয়েছে!";
+    const c = (await getSavedSurahNumbers()).length;
+    const el = $("dlTextCount"); if (el) el.textContent = bn(c);
+    if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
+    showToast("সম্পূর্ণ লেখা অফলাইনে সেভ হয়েছে");
+  }
+
+  async function downloadAllAudio() {
+    const btn = $("dlAllAudio"), bar = $("dlProgAudio"), fill = bar.firstElementChild, st = $("dlStatAudio");
+    if (allAudioRunning) { stopAll = true; st.textContent = "থামানো হচ্ছে..."; return; }
+    if (!navigator.onLine) return showToast("ডাউনলোডের জন্য ইন্টারনেট দরকার");
+    if (!window.confirm("সম্পূর্ণ কুরআনের অডিও প্রায় ৫০০–৬০০ MB। ওয়াইফাই ও জায়গা আছে তো? চালিয়ে যাবেন?")) return;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    allAudioRunning = true; stopAll = false;
+    btn.textContent = "■ থামান";
+    bar.style.display = "block";
+    for (let s = 1; s <= 114 && !stopAll; s++) {
+      if (audioDone.has(s)) { fill.style.width = Math.round((s / 114) * 100) + "%"; continue; }
+      await saveSurahOffline(s, true, (d, t) => {
+        st.textContent = `সূরা ${SURAHS[s - 1].bn} (${bn(s)}/১১৪): ${bn(d)}/${bn(t)} আয়াত`;
+        fill.style.width = Math.round(((s - 1 + d / t) / 114) * 100) + "%";
+      }, () => stopAll);
+      const el = $("dlAudioCount"); if (el) el.textContent = bn(audioDone.size);
+    }
+    allAudioRunning = false;
+    btn.textContent = "⬇ সব সূরার অডিও অফলাইনে সেভ করুন";
+    st.textContent = audioDone.size >= 114 ? "✓ সম্পূর্ণ কুরআনের অডিও সেভ হয়েছে!" : `থামানো হয়েছে। সম্পূর্ণ সেভ: ${bn(audioDone.size)} / ১১৪ সূরা`;
+    if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
+  }
+
+  /* ---------- নিজের লিংক ---------- */
+  function addCustomLink() {
+    const t = $("clTitle").value.trim();
+    let u = $("clUrl").value.trim();
+    const st = $("clStat");
+    if (!t || !u) { st.textContent = "নাম ও লিংক দুটোই দিন"; return; }
+    if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+    try { new URL(u); } catch (e) { st.textContent = "লিংকটি সঠিক নয়"; return; }
+    customLinks.push({ title: t, url: u, cached: false });
+    saveJSON(LINKS_KEY, customLinks);
+    $("clTitle").value = ""; $("clUrl").value = "";
+    $("clList").innerHTML = customRows();
+    st.textContent = "✓ যোগ হয়েছে";
+  }
+
+  async function onCustomClick(e) {
+    const b = e.target.closest("[data-cl]");
+    if (!b) return;
+    const i = Number(b.dataset.i), c = customLinks[i], st = $("clStat");
+    if (!c) return;
+    if (b.dataset.cl === "del") {
+      try { if ("caches" in window) { const ch = await caches.open(BOOK_CACHE); await ch.delete(c.url); } } catch (er) {}
+      customLinks.splice(i, 1);
+    } else if (b.dataset.cl === "save") {
+      if (!navigator.onLine) { st.textContent = "ইন্টারনেট দরকার"; return; }
+      st.textContent = "ডাউনলোড হচ্ছে...";
+      try {
+        const r = await fetch(c.url);
+        if (!r.ok) throw new Error("bad");
+        const ch = await caches.open(BOOK_CACHE);
+        await ch.put(c.url, r);
+        c.cached = true;
+        st.textContent = "✓ অফলাইনে সেভ হয়েছে";
+      } catch (er) {
+        st.textContent = "এই সাইট থেকে সরাসরি সেভ করা গেল না (সাইট অনুমতি দেয় না)। লিংকে ঢুকে ব্রাউজারের ডাউনলোড ব্যবহার করুন।";
+      }
+    } else if (b.dataset.cl === "open") {
+      try {
+        const ch = await caches.open(BOOK_CACHE);
+        const r = await ch.match(c.url);
+        if (r) { const blob = await r.blob(); window.open(URL.createObjectURL(blob), "_blank"); }
+      } catch (er) { st.textContent = "খোলা গেল না"; }
+      return;
+    }
+    saveJSON(LINKS_KEY, customLinks);
+    $("clList").innerHTML = customRows();
+  }
+
+  /* ---------- শুরু ---------- */
+  buildAudioPane();
+  buildReadPane();
+  renderFavs();
+  if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
+  window.__quranTabs = { switchTab };
+})();
+
+
       renderCurrentPage();
     })();
   

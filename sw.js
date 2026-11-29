@@ -1,5 +1,5 @@
 /* কোরআন অ্যাপ — Service Worker (অ্যাপ শেল + ফন্ট অফলাইন ক্যাশ) */
-const CACHE = 'quran-shell-v21';
+const CACHE = 'quran-shell-v22';
 const SHELL = ['./', './index.html', './script.js', './hub-hero.js', './manifest.json', './icon.svg'];
 const FONTS = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&family=Lateef:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;700&family=Scheherazade+New:wght@400;500;600;700&display=swap';
 
