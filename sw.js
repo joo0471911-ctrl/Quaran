@@ -1,6 +1,6 @@
 /* কোরআন অ্যাপ — Service Worker (অ্যাপ শেল + ফন্ট অফলাইন ক্যাশ) */
-const CACHE = 'quran-shell-v25';
-const SHELL = ['./', './index.html', './script.js', './hub-hero.js', './manifest.json', './icon.svg'];
+const CACHE = 'quran-shell-v26';
+const SHELL = ['./', './index.html', './script.js?v=26', './hub-hero.js?v=26', './manifest.json', './icon.svg'];
 const FONTS = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&family=Lateef:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;700&family=Scheherazade+New:wght@400;500;600;700&display=swap';
 
 self.addEventListener('install', (e) => {
@@ -34,6 +34,17 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
+  // নিজের ফাইল (JS/HTML/CSS): নেটওয়ার্ক আগে (সবসময় নতুন ভার্সন), অফলাইনে ক্যাশ
+  if (url.origin === location.origin) {
+    e.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); }
+        return res;
+      }).catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+  // ফন্ট ইত্যাদি বাইরের ফাইল: ক্যাশ আগে
   e.respondWith(
     caches.match(req).then((cached) => {
       const net = fetch(req).then((res) => {
