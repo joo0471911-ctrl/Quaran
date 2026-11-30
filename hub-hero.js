@@ -15,7 +15,7 @@
   /* ======================= কনফিগ (এখানে বদলান) ======================= */
   var CONFIG = {
     mountId: 'project-hub-hero',
-    storageKey: 'project.hub.hero.v1',
+    storageKey: 'project.hub.hero.v2',
     titleStart: 'ALL {N} SITES IN',      // {N} = কার্ডের সংখ্যা
     titleGrad: 'ONE HUB',
     subtitle: 'কার্ডে একবার ট্যাপ করলে ফোকাস হবে, দুইবার ট্যাপ বা "খুলুন" চাপলে সাইট খুলবে।',
@@ -38,17 +38,21 @@
   // ===== লোগো ভান্ডার: প্রতিটি সাইটের id অনুযায়ী ছবি (data:image/... লেখা বা https:// লিংক) =====
   // নতুন লোগো যোগ করতে add-logo.html দিয়ে লাইন বানিয়ে এখানে বসান।
   var LOGOS = {
+    amarboi: 'img:abc',
+    zoni: 'img:cosmetics',
+    quran: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9Ijk2IiBmaWxsPSIjMGEwZDBiIi8+PHJlY3QgeD0iOTYiIHk9IjgwIiB3aWR0aD0iMzIwIiBoZWlnaHQ9IjM1MiIgcng9IjI4IiBmaWxsPSIjMTQxOTE2IiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iMTIiLz48cGF0aCBkPSJNMjU2IDgwdjM1MiIgc3Ryb2tlPSIjZWFiMzA4IiBzdHJva2Utd2lkdGg9IjEwIi8+PHRleHQgeD0iMjU2IiB5PSIyOTAiIGZvbnQtc2l6ZT0iMTUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZWFiMzA4IiBmb250LWZhbWlseT0ic2VyaWYiPtmCPC90ZXh0Pjwvc3ZnPg==',
+    family: 'img:spices',
     dovashi: DOVASHI_ICON
   };
   // photo: কার্ডের পোস্টার ছবি। 'img:নাম' = ফাইলের ভেতরে সংরক্ষিত ছবি (নিচের শেষে), অথবা https:// লিংক। খালি = শুধু রঙিন থিম।
   // একটি সাইটের কনফিগ আলাদা রাখতে চাইলে পেজে আগে window.PROJECT_HUB_CONFIG = {sites:[...]} বসান।
 
   var SITES = [
-    { id: 'amarboi',   name: 'KIDS LEARNING',      url: 'https://amarboi.netlify.app/',        logo: '', photo: 'img:abc', theme: 'cyber' },
+    { id: 'amarboi',   name: 'KIDS LEARNING',      url: 'https://amarboi-one.vercel.app/',     logo: '', photo: 'img:abc', theme: 'cyber' },
     { id: 'zoni',      name: 'ZONI SKIN CARE',     url: 'https://zoniskincare.vercel.app/',    logo: '', photo: 'img:cosmetics', theme: 'pink' },
-    { id: 'dovashi',   name: 'DOVASHI LIVE',       url: 'https://dovashi.vercel.app/',         logo: '', photo: 'img:quran', theme: 'emerald' },
-    { id: 'hill',      name: 'HILL ECO TOURISM',   url: 'https://hillecotourism.vercel.app/',  logo: '', theme: 'teal' },
-    { id: 'verandah',  name: 'MODERN VERANDAH',    url: 'https://modernverandah.vercel.app/',  logo: '', theme: 'gold' }
+    { id: 'quran',     name: 'BANGLA QURAN',       url: 'https://bangla-quaran.vercel.app/',   logo: '', photo: 'img:quran', theme: 'emerald' },
+    { id: 'family',    name: 'FAMILY MANAGER',     url: 'https://familymanger.vercel.app/',    logo: '', photo: 'img:spices', theme: 'gold' },
+    { id: 'dovashi',   name: 'DOVASHI LIVE',       url: 'https://2bsa.netlify.app/',           logo: '', photo: '', theme: 'teal' }
   ];
   var USER = window.PROJECT_HUB_CONFIG || {};
   if (Array.isArray(USER.sites) && USER.sites.length) SITES = USER.sites.map(function (x, i) { x = x || {}; x.id = x.id || 'site-' + i; return x; });

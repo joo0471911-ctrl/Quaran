@@ -1513,13 +1513,53 @@
       flex-shrink: 0;
     }
 
+    /* ===== পড়া ট্যাবের মূল মেনু ===== */
+    .home-menu-list { position: relative; z-index: 1; display: none; flex-direction: column; gap: 10px; padding: 4px 10px 84px; }
+    body.home-menu .home-menu-list { display: flex; }
+    body.home-menu .quick-nav,
+    body.home-menu .reader-viewport,
+    body.home-menu .bottom-dock,
+    body.home-menu .scroll-chrome-pill,
+    body.home-menu .focus-restore-btn { display: none !important; }
+    body:not(.home-menu) #project-hub-hero { display: none !important; }
+    body.home-menu.scroll-hide-chrome:not(.focus-reading-mode) .top-bar,
+    body.home-menu.scroll-hide-chrome:not(.focus-reading-mode) .app-tabs { transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
+    .hm-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 78px; padding: 12px 14px; border-radius: 14px;
+      border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-primary); text-align: left; cursor: pointer;
+      font-family: 'Hind Siliguri', sans-serif; }
+    .hm-card.primary { border: 1.5px solid var(--accent-gold); background: linear-gradient(90deg, rgba(234,179,8,.14), rgba(34,197,94,.10)), var(--bg-card); }
+    .hm-card:active { border-color: var(--accent-green); background: var(--accent-green-dim); }
+    .hm-ic { width: 46px; height: 46px; border-radius: 12px; background: var(--bg-band); display: flex; align-items: center; justify-content: center; font-size: 23px; flex-shrink: 0; }
+    .hm-txt { flex: 1; min-width: 0; font-size: 16.5px; font-weight: 700; line-height: 1.35; }
+    .hm-txt small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); line-height: 1.45; }
+    .hm-arr { color: var(--accent-gold); font-size: 24px; font-weight: 700; }
+    .resume-btn { margin: 10px 16px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--accent-gold); background: rgba(234,179,8,.12);
+      color: var(--accent-gold); font-family: 'Hind Siliguri', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; }
+
+    /* ===== সালাত / অজু / দোয়া পাতা ===== */
+    .g-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; text-align: center; }
+    .g-table th, .g-table td { border: 1px solid var(--border-subtle); padding: 8px 4px; }
+    .g-table th { color: var(--accent-gold); background: var(--bg-band); }
+    .g-table td:first-child { font-weight: 700; }
+    .g-dua { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+    .g-dua-t { font-size: 14.5px; font-weight: 700; color: var(--accent-gold); }
+    .g-ar { display: block; width: 100%; direction: rtl; text-align: center; font-family: var(--arabic-font); font-size: 28px; line-height: 2.05;
+      color: var(--text-primary); background: transparent; border: 0; border-radius: 10px; padding: 4px; cursor: pointer; }
+    .g-ar:active { background: var(--accent-green-dim); }
+    .g-say { font-size: 14.5px; line-height: 1.75; color: var(--text-primary); font-weight: 600; }
+    .g-mean { margin-top: 4px; font-size: 14px; line-height: 1.75; color: var(--text-secondary); }
+    .g-src { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+    .g-surahs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .g-surahs button { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--accent-green); background: var(--accent-green-dim);
+      color: var(--accent-green); font-family: 'Hind Siliguri', sans-serif; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+
   </style>
 </head>
-<body>
+<body class="home-menu">
   <div class="app-shell" id="appShell">
     <!-- Top Header -->
     <header class="top-bar">
-      <button class="icon-btn" id="openSurahBtn" title="সূরা তালিকা (১১৪টি সূরা)" aria-label="সূরা তালিকা">
+      <button class="icon-btn" id="openSurahBtn" title="ফিরে যান / সূরা তালিকা" aria-label="ফিরে যান বা সূরা তালিকা">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="19" y1="12" x2="5" y2="12"></line>
           <polyline points="12 19 5 12 12 5"></polyline>
@@ -1561,10 +1601,34 @@
       <button class="bookmark-btn" id="bookmarkBtn" title="বুকমার্ক সংরক্ষণ">☆</button>
     </div>
 
-    <button class="learn-banner" id="learnBanner" type="button">
-      <span>🎓 নতুনদের জন্য: কোরআন পড়া শিখুন<small>আরবি অক্ষর, জবর-জের-পেশ, তানউইন ও নিয়মাবলী — সাউন্ডসহ</small></span>
-      <span class="arr">›</span>
-    </button>
+    <!-- পড়া ট্যাবের মূল মেনু -->
+    <nav class="home-menu-list" id="homeMenu" aria-label="পড়ার বিভাগ">
+      <button type="button" class="hm-card primary" data-open="surah">
+        <span class="hm-ic" aria-hidden="true">📖</span>
+        <span class="hm-txt">কোরআন শরীফ — সূরার তালিকা<small>১১৪টি সূরা • আরবি, উচ্চারণ, অর্থ, তাফসীর ও অডিও</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="learn">
+        <span class="hm-ic" aria-hidden="true">🎓</span>
+        <span class="hm-txt">নতুনদের জন্য কোরআন শিখুন<small>আরবি অক্ষর, জবর-জের-পেশ ও নিয়মাবলী — সাউন্ডসহ</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="salah">
+        <span class="hm-ic" aria-hidden="true">🕌</span>
+        <span class="hm-txt">কিভাবে সালাত আদায় করবেন<small>ওয়াক্ত, রাকাত, ধাপে ধাপে নিয়ম ও দোয়া</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="wudu">
+        <span class="hm-ic" aria-hidden="true">💧</span>
+        <span class="hm-txt">অজু, গোসল ও তায়াম্মুম<small>পবিত্রতা অর্জনের নিয়ম</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="dua">
+        <span class="hm-ic" aria-hidden="true">🤲</span>
+        <span class="hm-txt">দৈনন্দিন দোয়া ও যিকির<small>আরবি, বাংলা উচ্চারণ, অর্থ ও উৎস</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+    </nav>
 
     <!-- Single-Screen Unified Reader -->
     <main class="reader-viewport" id="readerViewport">
@@ -1746,13 +1810,14 @@
       <div class="search-box-wrap">
         <input type="text" class="search-input" id="surahSearchInput" placeholder="সূরার নাম বা নম্বর লিখুন (যেমন: 83, মুতাফফিফীন, ইয়াসিন)..." />
       </div>
+      <button type="button" class="resume-btn" id="resumeBtn">▶ শেষ পড়া</button>
       <div class="surah-list" id="surahListContainer"></div>
     </aside>
 
     <!-- Right Drawer: Display Settings & Offline Manager -->
     <aside class="modal-panel right" id="settingsDrawer" aria-label="সেটিংস">
       <div class="panel-header">
-        <div class="panel-title">পড়ার ও অফলাইন সেটিংস <span style="font-size:12px;color:var(--accent-gold)">• ভার্সন v26</span></div>
+        <div class="panel-title">পড়ার ও অফলাইন সেটিংস <span style="font-size:12px;color:var(--accent-gold)">• ভার্সন v27</span></div>
         <button class="icon-btn" id="closeSettingsBtn">✕</button>
       </div>
       <div class="settings-body">
@@ -1855,8 +1920,9 @@
     <div class="status-toast" id="statusToast">লোড হচ্ছে...</div>
   </div>
 
-  <script src="script.js?v=26"></script>
-  <script src="hub-hero.js?v=26"></script>
+  <script src="guides.js?v=27"></script>
+  <script src="script.js?v=27"></script>
+  <script src="hub-hero.js?v=27"></script>
   <script>
     window.addEventListener("error", function(ev) {
       var banner = document.getElementById("statusToast");

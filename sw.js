@@ -1,6 +1,6 @@
 /* কোরআন অ্যাপ — Service Worker (অ্যাপ শেল + ফন্ট অফলাইন ক্যাশ) */
-const CACHE = 'quran-shell-v26';
-const SHELL = ['./', './index.html', './script.js?v=26', './hub-hero.js?v=26', './manifest.json', './icon.svg'];
+const CACHE = 'quran-shell-v27';
+const SHELL = ['./', './index.html', './guides.js?v=27', './script.js?v=27', './hub-hero.js?v=27', './manifest.json', './icon.svg'];
 const FONTS = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&family=Lateef:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;700&family=Scheherazade+New:wght@400;500;600;700&display=swap';
 
 self.addEventListener('install', (e) => {

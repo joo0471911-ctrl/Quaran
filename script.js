@@ -1690,6 +1690,7 @@
         el.addEventListener("click", () => {
           const sNum = Number(el.dataset.surah);
           closeDrawers();
+          openReaderView();
           goToAyah(sNum, 1, "left", false);
         });
       });
@@ -1741,15 +1742,29 @@
 
     window.jumpBookmark = function(s, a) {
       closeDrawers();
+      openReaderView();
       goToAyah(s, a, "left", false);
     };
+
+    // পড়া ট্যাব: মূল মেনু থেকে রিডার খোলা
+    function openReaderView() {
+      if (window.__quranTabs) window.__quranTabs.showReader();
+    }
+    document.getElementById("resumeBtn").addEventListener("click", () => {
+      closeDrawers();
+      openReaderView();
+      goToAyah(state.surah, state.ayah, null, false);
+    });
 
     // Drawers Control
     function openDrawer(drawerId) {
       document.getElementById("drawerBackdrop").classList.add("open");
       document.getElementById(drawerId).classList.add("open");
+      if (window.__quranTabs) window.__quranTabs.pushView(); // ফোনের ব্যাক বাটনে ড্রয়ার বন্ধ হবে
       if (drawerId === "surahDrawer") {
         renderSurahList(document.getElementById("surahSearchInput").value);
+        document.getElementById("resumeBtn").textContent =
+          `▶ শেষ পড়া: সূরা ${SURAHS[state.surah - 1].bn} • আয়াত ${toBnNum(state.ayah)}`;
       } else if (drawerId === "settingsDrawer") {
         refreshOfflineStatsUI();
       }
@@ -1762,7 +1777,11 @@
     }
 
     // Event Bindings
-    document.getElementById("openSurahBtn").addEventListener("click", () => openDrawer("surahDrawer"));
+    document.getElementById("openSurahBtn").addEventListener("click", () => {
+      // রিডারে থাকলে ← বাটন মূল মেনুতে ফেরে, মেনুতে থাকলে সূরা তালিকা খোলে
+      if (window.__quranTabs && window.__quranTabs.isReader()) window.__quranTabs.goBack();
+      else openDrawer("surahDrawer");
+    });
     document.getElementById("headerTitleBtn").addEventListener("click", () => openDrawer("surahDrawer"));
     document.getElementById("closeSurahBtn").addEventListener("click", closeDrawers);
 
@@ -2118,7 +2137,7 @@
   document.body.appendChild(tabBar);
 
   const panes = {};
-  ["audio", "read", "fav", "dl", "learn"].forEach((id) => {
+  ["audio", "read", "fav", "dl", "learn", "salah", "wudu", "dua"].forEach((id) => {
     const p = document.createElement("section");
     p.className = "tab-pane";
     p.id = "pane-" + id;
@@ -2127,6 +2146,32 @@
   });
 
   let currentTab = "home";
+  let readerOpen = false; // পড়া ট্যাবে: false = মূল মেনু, true = সূরা পড়ার স্ক্রিন
+  function pushView() {
+    try { if (!(history.state && history.state.quranView)) history.pushState({ quranView: 1 }, ""); } catch (e) {}
+  }
+  function syncHomeMenu() {
+    document.body.classList.toggle("home-menu", currentTab === "home" && !readerOpen);
+  }
+  function showReader() {
+    readerOpen = true;
+    switchTab("home");
+    pushView();
+  }
+  function goMenu() {
+    if (!audioEl.paused) audioEl.pause();
+    readerOpen = false;
+    if (state.settings.focusReadingMode) {
+      state.settings.focusReadingMode = false;
+      saveSettings();
+      applySettingsUI();
+    }
+    switchTab("home");
+  }
+  function goBack() {
+    if (history.state && history.state.quranView) history.back();
+    else goMenu();
+  }
   function chromeShowSafe() { document.body.classList.remove("scroll-hide-chrome"); }
   function switchTab(id) {
     currentTab = id;
@@ -2140,11 +2185,17 @@
     if (id === "fav") renderFavs();
     if (id === "dl") renderDownloads();
     if (id === "home") window.scrollTo({ top: 0 });
+    else pushView();
+    syncHomeMenu();
     setTimeout(measureHeads, 30);
   }
   tabBar.addEventListener("click", (e) => {
     const b = e.target.closest(".app-tab");
-    if (b) switchTab(b.dataset.tab);
+    if (!b) return;
+    if (b.dataset.tab !== "home") return switchTab(b.dataset.tab);
+    // তিলাওয়াত চলতে থাকলে অন্য ট্যাব থেকে রিডারে ফিরবে, না হলে মূল মেনু
+    if (currentTab !== "home" && state.isAudioPlaying) showReader();
+    else goMenu();
   });
 
   /* ---------- সাধারণ: পছন্দ টগল ---------- */
@@ -2157,7 +2208,7 @@
   }
 
   function openInReader(s, a) {
-    switchTab("home");
+    showReader();
     goToAyah(s, a || 1, "left", false);
   }
 
@@ -2750,7 +2801,7 @@
           <div class="ln-note">তাজবীদের বিস্তারিত নিয়ম ও অনুশীলনের জন্য একজন যোগ্য শিক্ষকের কাছে শিখুন।</div>`)}
         ${sec("৭. অনুশীলনের ধাপ", `<ol class="ln-list"><li>প্রতিদিন ৫–১০ মিনিট অক্ষর চেনা।</li><li>অক্ষর + জবর/জের/পেশ পড়ুন।</li><li>ছোট সূরা (আল-ফাতিহা, আল-ইখলাস) অডিও শুনে শুনে পড়ুন: "রিডিং" ট্যাবে ▶ শুনুন।</li><li>"অডিও বুক" ট্যাবে একটানা তিলাওয়াত শুনুন।</li></ol>`)}
       </div>`;
-    $("lnBack").addEventListener("click", () => switchTab("home"));
+    $("lnBack").addEventListener("click", goBack);
     $("lnLetters").addEventListener("click", (e) => {
       const c = e.target.closest(".ln-card");
       if (!c) return;
@@ -2787,26 +2838,81 @@
     ];
     $("lnMadd").innerHTML = m.map((r) => `<div class="ln-syl" data-say="${r.a}"><div class="ln-ar">${r.a}</div><div class="ln-bn">${r.b}</div><div class="ln-lbl">${r.t}</div></div>`).join("");
   }
-  function openLearn() {
-    currentTab = "learn";
+  function openGuide(id) {
+    if (!audioEl.paused) audioEl.pause();
+    currentTab = id;
     chromeShowSafe();
     document.body.classList.add("learn-open");
-    tabBar.querySelectorAll(".app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === "home"));
-    Object.keys(panes).forEach((k) => panes[k].classList.toggle("open", k === "learn"));
+    tabBar.querySelectorAll(".app-tab").forEach((x) => x.classList.toggle("active", x.dataset.tab === "home"));
+    Object.keys(panes).forEach((k) => panes[k].classList.toggle("open", k === id));
+    pushView();
+    syncHomeMenu();
     setTimeout(measureHeads, 30);
   }
-  const lb = document.getElementById("learnBanner");
-  if (lb) lb.addEventListener("click", openLearn);
+
+  /* ======================= সালাত • অজু • দোয়া (লেখা: guides.js) ======================= */
+  function guideSection(c) {
+    const items = (tag, arr) => `<${tag} class="ln-list">${arr.map((x) => `<li>${x}</li>`).join("")}</${tag}>`;
+    let h = `<div class="ln-sec"><div class="ln-h">${c.h}</div>`;
+    if (c.p) h += `<div class="ln-p">${c.p}</div>`;
+    if (c.table) h += `<table class="g-table"><thead><tr>${c.table.head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${c.table.rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    if (c.ol) h += items("ol", c.ol);
+    if (c.ul) h += items("ul", c.ul);
+    if (c.duas) h += c.duas.map((d) => `<div class="g-dua"><div class="g-dua-t">${d.t}</div>
+      <button type="button" class="g-ar" data-say="${esc(d.speak || d.ar)}">${d.ar}</button>
+      <div class="g-say">${d.say}</div><div class="g-mean">অর্থ: ${d.bn}</div><div class="g-src">${d.src}</div></div>`).join("");
+    if (c.surahs) h += `<div class="g-surahs">${c.surahs.map(([n, label, a]) => `<button type="button" data-surah="${n}" data-a="${a || 1}">📖 ${label}</button>`).join("")}</div>`;
+    if (c.note) h += `<div class="ln-note">${c.note}</div>`;
+    return h + `</div>`;
+  }
+  function buildGuidePanes() {
+    const G = window.QURAN_GUIDES || {};
+    Object.keys(G).forEach((id) => {
+      const g = G[id], p = panes[id];
+      if (!p) return;
+      p.innerHTML = `<div class="pane-head"><div style="display:flex;align-items:center;gap:8px"><button class="ln-back" data-back="1">← ফিরে যান</button>
+          <div class="pane-title" style="font-size:16px">${g.icon} ${g.title}</div></div>
+          <div class="pane-sub">${g.sub}</div></div>
+        <div class="pane-body">${g.sections.map(guideSection).join("")}</div>`;
+      p.addEventListener("click", (e) => {
+        if (e.target.closest("[data-back]")) return goBack();
+        const say = e.target.closest("[data-say]");
+        if (say) return speak(say.dataset.say);
+        const sb = e.target.closest("[data-surah]");
+        if (sb) openInReader(Number(sb.dataset.surah), Number(sb.dataset.a));
+      });
+    });
+  }
+
+  document.getElementById("homeMenu").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-open]");
+    if (!card) return;
+    const id = card.dataset.open;
+    if (id === "surah") openDrawer("surahDrawer");
+    else openGuide(id);
+  });
+
+  // ফোনের ব্যাক বাটন: আগে ফুল স্ক্রিন/ড্রয়ার বন্ধ, তারপর মূল মেনু
+  try { history.replaceState(null, ""); } catch (e) {}
+  window.addEventListener("popstate", () => {
+    const away = () => currentTab !== "home" || readerOpen;
+    if (isSyncFullscreenOpen) { closeSyncFullscreen(); pushView(); return; }
+    if (state.isFullscreenArabic) { closeFullscreenArabic(); pushView(); return; }
+    if (document.querySelector(".modal-panel.open")) { closeDrawers(); if (away()) pushView(); return; }
+    if (away()) goMenu();
+  });
   try { if ("speechSynthesis" in window) window.speechSynthesis.getVoices(); } catch (e) {}
 
   /* ---------- শুরু ---------- */
   buildAudioPane();
   buildReadPane();
   buildLearnPane();
+  buildGuidePanes();
+  syncHomeMenu();
   measureHeads();
   renderFavs();
   if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
-  window.__quranTabs = { switchTab };
+  window.__quranTabs = { switchTab, pushView, showReader, goMenu, goBack, isReader: () => currentTab === "home" && readerOpen };
 })();
 
 
