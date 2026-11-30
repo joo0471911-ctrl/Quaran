@@ -342,7 +342,7 @@
 
       card.appendChild(h('div', { class: 'top', 'aria-hidden': 'true' }));
       card.appendChild(h('div', { class: 'mid' }, [
-        makeLogo(site),
+        site.photo && site.logo === site.photo ? null : makeLogo(site),
         isCur ? h('span', { class: 'here', text: 'আপনি এখানে' }) : null
       ]));
       card.appendChild(h('div', { class: 'bottom' }, [
@@ -683,7 +683,7 @@
 
   /* ---------- স্টাইল (Shadow DOM এর ভেতরে) ---------- */
   var CSS = [
-    ':host{display:block;flex:none;width:calc(100% - 16px);max-width:1280px;margin:8px auto 12px;font-family:"Hind Siliguri","Noto Sans Bengali","Space Grotesk",system-ui,sans-serif;color:#fff;line-height:1.4}',
+    ':host{display:block;flex:none;width:calc(100% - 16px);max-width:1280px;margin:8px auto 12px!important;font-family:"Hind Siliguri","Noto Sans Bengali","Space Grotesk",system-ui,sans-serif;color:#fff;line-height:1.4}',
     '*{box-sizing:border-box;margin:0;padding:0}',
     'button,input,select{font-family:inherit}',
     '[hidden]{display:none!important}',
@@ -784,7 +784,7 @@
     '.btn.armed{background:#FF6B6B;color:#1a0605}',
     '.err{margin:2px 0 0;font-size:13.5px;color:#FF9B9B;line-height:1.45}',
     '@media (max-width:900px){.card{flex-basis:148px;height:216px}.search{width:90px}}',
-    '@media (max-width:600px){:host{margin:4px auto 8px}.hero{padding:10px 12px 14px;border-radius:18px}.nav{flex-wrap:nowrap}.search{width:52px}.actions{gap:6px}.brand{font-size:12px}.sub{font-size:13px}}',
+    '@media (max-width:600px){:host{margin:4px auto 8px!important}.hero{padding:10px 12px 14px;border-radius:18px}.nav{flex-wrap:nowrap}.search{width:52px}.actions{gap:6px}.brand{font-size:12px}.sub{font-size:13px}}',
     '@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}'
   ].join('\n');
 
