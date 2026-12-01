@@ -37,13 +37,42 @@
 
   // ===== লোগো ভান্ডার: প্রতিটি সাইটের id অনুযায়ী ছবি (data:image/... লেখা বা https:// লিংক) =====
   // নতুন লোগো যোগ করতে add-logo.html দিয়ে লাইন বানিয়ে এখানে বসান।
+  // সব কার্ডে একই ধাঁচের গোল লোগো (নিজস্ব আঁকা SVG, অফলাইনেও দেখা যায়)
+  function svgLogo(c1, c2, body) {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
+      '<rect width="512" height="512" fill="url(#g)"/>' + body + '</svg>');
+  }
   var LOGOS = {
-    amarboi: 'img:abc',
-    zoni: 'img:cosmetics',
-    quran: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9Ijk2IiBmaWxsPSIjMGEwZDBiIi8+PHJlY3QgeD0iOTYiIHk9IjgwIiB3aWR0aD0iMzIwIiBoZWlnaHQ9IjM1MiIgcng9IjI4IiBmaWxsPSIjMTQxOTE2IiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iMTIiLz48cGF0aCBkPSJNMjU2IDgwdjM1MiIgc3Ryb2tlPSIjZWFiMzA4IiBzdHJva2Utd2lkdGg9IjEwIi8+PHRleHQgeD0iMjU2IiB5PSIyOTAiIGZvbnQtc2l6ZT0iMTUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjZWFiMzA4IiBmb250LWZhbWlseT0ic2VyaWYiPtmCPC90ZXh0Pjwvc3ZnPg==',
-    family: 'img:spices',
+    // বাচ্চাদের পড়া: খোলা বই ও তারা
+    amarboi: svgLogo('#4f46e5', '#0ea5e9',
+      '<path d="M256 214C214 182 160 176 108 190v176c52-14 106-8 148 24 42-32 96-38 148-24V190c-52-14-106-8-148 24z" fill="#fff"/>' +
+      '<path d="M256 214v176" stroke="#4f46e5" stroke-width="12"/>' +
+      '<path d="M256 76l19 40 44 6-32 30 8 44-39-22-39 22 8-44-32-30 44-6z" fill="#fde047"/>'),
+    // স্কিন কেয়ার: ফোঁটা ও পাতা
+    zoni: svgLogo('#f472b6', '#be185d',
+      '<path d="M256 92c58 76 120 146 120 214a120 120 0 0 1-240 0c0-68 62-138 120-214z" fill="#fff"/>' +
+      '<path d="M200 350c0-70 48-112 118-112 0 74-46 118-118 112z" fill="#10b981"/><path d="M204 346c32-34 58-56 92-82" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round"/>'),
+    // কোরআন: রেহালের উপর বই ও চাঁদ
+    quran: svgLogo('#065f46', '#022c22',
+      '<path d="M256 232c-40-30-90-36-140-22v116c50-14 100-8 140 22 40-30 90-36 140-22V210c-50-14-100-8-140 22z" fill="#fef3c7" stroke="#eab308" stroke-width="12" stroke-linejoin="round"/>' +
+      '<path d="M256 232v116" stroke="#eab308" stroke-width="10"/><path d="M166 366l180 66M346 366l-180 66" stroke="#eab308" stroke-width="22" stroke-linecap="round"/>' +
+      '<path d="M286 70a64 64 0 1 0 36 108 52 52 0 1 1-36-108z" fill="#eab308"/>'),
+    // ফ্যামিলি ম্যানেজার: ঘরের নিচে পরিবার
+    family: svgLogo('#f59e0b', '#b45309',
+      '<path d="M84 236L256 96l172 140" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<g fill="#fff"><circle cx="186" cy="258" r="34"/><path d="M134 400v-42a52 52 0 0 1 104 0v42z"/><circle cx="326" cy="258" r="34"/><path d="M274 400v-42a52 52 0 0 1 104 0v42z"/></g>' +
+      '<g fill="#7c2d12"><circle cx="256" cy="318" r="24"/><path d="M220 412v-22a36 36 0 0 1 72 0v22z"/></g>'),
     dovashi: DOVASHI_ICON
   };
+  // দোভাষী কার্ডের পোস্টার (অন্য কার্ডের মতো ছবির পটভূমি)
+  var DOVASHI_POSTER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="486" viewBox="0 0 340 486"><defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#042f2e"/></linearGradient></defs><rect width="340" height="486" fill="url(#p)"/>' +
+    '<g fill="#fff" opacity=".16"><path d="M26 40h150a26 26 0 0 1 26 26v62a26 26 0 0 1-26 26H92l-44 36v-36H26A26 26 0 0 1 0 128V66a26 26 0 0 1 26-26z"/>' +
+    '<path d="M170 250h140a26 26 0 0 1 26 26v70a26 26 0 0 1-26 26h-18v40l-48-40h-74a26 26 0 0 1-26-26v-70a26 26 0 0 1 26-26z"/></g>' +
+    '<g fill="#99f6e4" opacity=".5" font-family="sans-serif" font-weight="700"><text x="60" y="118" font-size="52">A</text><text x="226" y="334" font-size="52">\u0985</text><text x="250" y="110" font-size="46">\u0639</text></g></svg>');
   // photo: কার্ডের পোস্টার ছবি। 'img:নাম' = ফাইলের ভেতরে সংরক্ষিত ছবি (নিচের শেষে), অথবা https:// লিংক। খালি = শুধু রঙিন থিম।
   // একটি সাইটের কনফিগ আলাদা রাখতে চাইলে পেজে আগে window.PROJECT_HUB_CONFIG = {sites:[...]} বসান।
 
@@ -52,7 +81,7 @@
     { id: 'zoni',      name: 'ZONI SKIN CARE',     url: 'https://zoniskincare.vercel.app/',    logo: '', photo: 'img:cosmetics', theme: 'pink' },
     { id: 'quran',     name: 'BANGLA QURAN',       url: 'https://bangla-quaran.vercel.app/',   logo: '', photo: 'img:quran', theme: 'emerald' },
     { id: 'family',    name: 'FAMILY MANAGER',     url: 'https://familymanger.vercel.app/',    logo: '', photo: 'img:spices', theme: 'gold' },
-    { id: 'dovashi',   name: 'DOVASHI LIVE',       url: 'https://2bsa.netlify.app/',           logo: '', photo: '', theme: 'teal' }
+    { id: 'dovashi',   name: 'DOVASHI LIVE',       url: 'https://2bsa.netlify.app/',           logo: '', photo: DOVASHI_POSTER, theme: 'teal' }
   ];
   var USER = window.PROJECT_HUB_CONFIG || {};
   if (Array.isArray(USER.sites) && USER.sites.length) SITES = USER.sites.map(function (x, i) { x = x || {}; x.id = x.id || 'site-' + i; return x; });
@@ -342,7 +371,7 @@
 
       card.appendChild(h('div', { class: 'top', 'aria-hidden': 'true' }));
       card.appendChild(h('div', { class: 'mid' }, [
-        site.photo && site.logo === site.photo ? null : makeLogo(site),
+        makeLogo(site),
         isCur ? h('span', { class: 'here', text: 'আপনি এখানে' }) : null
       ]));
       card.appendChild(h('div', { class: 'bottom' }, [

@@ -803,20 +803,44 @@
     }
 
 
-    // Fetch Surah Data (Checks Memory Cache -> IndexedDB Offline Store -> Built-in Data -> Online API)
+    // Fetch Surah Data (Checks Memory Cache -> IndexedDB Offline Store -> Online API)
+    // নিয়ম: আসল ডেটা না পেলে কখনো বানানো আরবি/অনুবাদ/তাফসীর দেখানো বা সেভ করা হবে না।
+    const missingSurahs = new Set();
+    // আগের ভার্সনে অফলাইনে সেভ হয়ে যাওয়া নকল (placeholder) লেখা চেনার চিহ্ন
+    const OLD_PLACEHOLDER = "অনলাইনে একবার খুললে অফলাইনে সেভ হয়ে যাবে";
+    const OLD_FAKE_TAFSIR = /এই আয়াতে (মহান )?আল্লাহ তাআলার? (একত্ববাদ|মুমিনদের জন্য হেদায়েত)/;
+    const NO_TAFSIR = "এই আয়াতের তাফসীর সেভ করা নেই।";
+
+    function missingVerse(surahNum, a) {
+      const hList = HADITH_BANK[surahNum] || HADITH_BANK.default;
+      return {
+        arabic: "",
+        pronunciation: "—",
+        translation: "এই আয়াতের লেখা এখনো ফোনে সেভ হয়নি। ইন্টারনেট চালু করে সূরাটি একবার খুলুন অথবা \"ডাউনলোড\" ট্যাব থেকে সেভ করুন।",
+        tafsir: NO_TAFSIR,
+        hadith: hList[(a - 1) % hList.length]
+      };
+    }
+
     async function loadSurahData(surahNum) {
       if (state.cache[surahNum]) {
         return state.cache[surahNum];
       }
+      const surahMeta = SURAHS[surahNum - 1];
 
       // 1. Check IndexedDB Offline Storage first
       const dbVerses = await getSurahFromDB(surahNum);
-      if (dbVerses && Object.keys(dbVerses).length > 0) {
+      if (dbVerses && Object.keys(dbVerses).length >= surahMeta.ayahs &&
+          !Object.values(dbVerses).some(v => !v || !v.arabic || String(v.translation).includes(OLD_PLACEHOLDER))) {
         let upgraded = false;
         Object.keys(dbVerses).forEach(k => {
           const v = dbVerses[k];
-          if (v && v.arabic && (!v.pronunciation || /[a-zA-Z]/.test(v.pronunciation))) {
+          if (!v.pronunciation || /[a-zA-Z]/.test(v.pronunciation)) {
             v.pronunciation = arabicToBanglaPronunciation(v.arabic);
+            upgraded = true;
+          }
+          if (OLD_FAKE_TAFSIR.test(v.tafsir || "") && !BUILTIN_OFFLINE_DATA[`${surahNum}:${k}`]) {
+            v.tafsir = NO_TAFSIR;
             upgraded = true;
           }
         });
@@ -825,86 +849,73 @@
         }
         state.cache[surahNum] = dbVerses;
         state.savedSurahsSet.add(surahNum);
+        missingSurahs.delete(surahNum);
         return dbVerses;
       }
 
-      const surahMeta = SURAHS[surahNum - 1];
       const versesMap = {};
+      let complete = false;
 
-      // Seed any built-in offline entries
+      if (navigator.onLine) {
+        try {
+          const [quranRes, tafsirRes] = await Promise.all([
+            fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,bn.bengali,en.transliteration`),
+            fetch(`https://api.quranenc.com/api/v1/translation/sura/bengali_mokhtasar/${surahNum}`).catch(() => null)
+          ]);
+
+          const quranJson = await quranRes.json();
+          let tafsirList = [];
+          if (tafsirRes && tafsirRes.ok) {
+            const tJson = await tafsirRes.json().catch(() => ({}));
+            tafsirList = tJson.result || [];
+          }
+
+          if (quranJson.code === 200 && Array.isArray(quranJson.data)) {
+            const arAyahs = quranJson.data[0].ayahs;
+            const bnAyahs = quranJson.data[1].ayahs;
+
+            arAyahs.forEach((item, idx) => {
+              const aNum = item.numberInSurah;
+              const tItem = tafsirList.find(t => Number(t.aya) === aNum);
+              const hList = HADITH_BANK[surahNum] || HADITH_BANK.default;
+              const tText = tItem ? (tItem.translation || tItem.footnotes || "") : "";
+
+              versesMap[aNum] = {
+                arabic: item.text,
+                pronunciation: arabicToBanglaPronunciation(item.text),
+                translation: `${bnAyahs[idx].text} [${toBnNum(aNum)}]`,
+                tafsir: tText ? `[${toBnNum(aNum)}] আল-মুখতাসার (QuranEnc): ${tText}` : NO_TAFSIR,
+                hadith: hList[idx % hList.length]
+              };
+            });
+            complete = arAyahs.length >= surahMeta.ayahs;
+          }
+        } catch (err) {
+          // নেটওয়ার্ক সমস্যা: নিচে সেভ-না-থাকা বার্তা দেখানো হবে
+        }
+      }
+
+      // অ্যাপে আগে থেকে থাকা (built-in) আয়াত অগ্রাধিকার পাবে
+      let missing = 0;
       for (let a = 1; a <= surahMeta.ayahs; a++) {
-        const key = `${surahNum}:${a}`;
-        const hList = HADITH_BANK[surahNum] || HADITH_BANK.default;
-        const pickedHadith = hList[(a - 1) % hList.length];
-
-        if (BUILTIN_OFFLINE_DATA[key]) {
-          versesMap[a] = Object.assign({}, BUILTIN_OFFLINE_DATA[key]);
-        } else {
-          versesMap[a] = {
-            arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-            pronunciation: `সূরা ${surahMeta.bn}, আয়াত ${toBnNum(a)} — বাংলা উচ্চারণ`,
-            translation: `সূরা ${surahMeta.bn}, আয়াত ${toBnNum(a)} এর বাংলা অনুবাদ (অনলাইনে একবার খুললে অফলাইনে সেভ হয়ে যাবে)।`,
-            tafsir: `[${toBnNum(a)}] তাফসীর আহসানুল বায়ান: এই আয়াতে আল্লাহ তাআলা মুমিনদের জন্য হেদায়েত ও কল্যাণের পথ স্পষ্ট করেছেন।`,
-            hadith: pickedHadith
-          };
+        const built = BUILTIN_OFFLINE_DATA[`${surahNum}:${a}`];
+        if (built) versesMap[a] = Object.assign({}, built);
+        else if (!versesMap[a]) {
+          versesMap[a] = missingVerse(surahNum, a);
+          missing++;
         }
       }
 
-      if (!navigator.onLine) {
+      if (complete || missing === 0) {
+        missingSurahs.delete(surahNum);
         state.cache[surahNum] = versesMap;
-        return versesMap;
-      }
-
-      try {
-        const [quranRes, tafsirRes] = await Promise.all([
-          fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,bn.bengali,en.transliteration`),
-          fetch(`https://api.quranenc.com/api/v1/translation/sura/bengali_mokhtasar/${surahNum}`).catch(() => null)
-        ]);
-
-        const quranJson = await quranRes.json();
-        let tafsirList = [];
-        if (tafsirRes && tafsirRes.ok) {
-          const tJson = await tafsirRes.json();
-          tafsirList = tJson.result || [];
-        }
-
-        if (quranJson.code === 200 && Array.isArray(quranJson.data)) {
-          const arAyahs = quranJson.data[0].ayahs;
-          const bnAyahs = quranJson.data[1].ayahs;
-          const trAyahs = quranJson.data[2].ayahs;
-
-          arAyahs.forEach((item, idx) => {
-            const aNum = item.numberInSurah;
-            const key = `${surahNum}:${aNum}`;
-            if (BUILTIN_OFFLINE_DATA[key]) return;
-
-            const tItem = tafsirList.find(t => Number(t.aya) === aNum);
-            const hList = HADITH_BANK[surahNum] || HADITH_BANK.default;
-            const pickedHadith = hList[idx % hList.length];
-
-            const tafsirBody = tItem && tItem.footnotes
-              ? `[${toBnNum(aNum)}] ${tItem.footnotes}`
-              : `[${toBnNum(aNum)}] তাফসীর আহসানুল বায়ান: ${bnAyahs[idx].text} — এই আয়াতে মহান আল্লাহ তাআলার একত্ববাদ, আখিরাতের জবাবদিহিতা এবং সৎকর্মশীলদের সফলতার দিকনির্দেশনা প্রদান করা হয়েছে।`;
-
-            versesMap[aNum] = {
-              arabic: item.text,
-              pronunciation: arabicToBanglaPronunciation(item.text),
-              translation: `${bnAyahs[idx].text} [${toBnNum(aNum)}]`,
-              tafsir: tafsirBody,
-              hadith: pickedHadith
-            };
-          });
-        }
-
         // Automatically persist fetched Surah in IndexedDB for offline access
         await saveSurahToDB(surahNum, versesMap);
         state.savedSurahsSet.add(surahNum);
         refreshOfflineStatsUI();
-      } catch (err) {
-        // Gracefully keep offline fallback data
+      } else {
+        missingSurahs.add(surahNum); // ক্যাশে রাখা হয় না, তাই অনলাইনে এলে আবার চেষ্টা হবে
       }
-
-      state.cache[surahNum] = versesMap;
       return versesMap;
     }
 
@@ -1514,7 +1525,30 @@
     });
 
     // Offline Download Manager Logic
+    let badSurahsPurged = false;
+    async function purgeBadSurahs() {
+      if (badSurahsPurged) return;
+      badSurahsPurged = true;
+      try {
+        const db = await openOfflineDB();
+        if (!db) return;
+        await new Promise((resolve) => {
+          const tx = db.transaction(STORE_SURAHS, "readwrite");
+          const req = tx.objectStore(STORE_SURAHS).openCursor();
+          req.onsuccess = () => {
+            const cur = req.result;
+            if (!cur) return;
+            const verses = Object.values(cur.value.verses || {});
+            if (!verses.length || verses.some(v => !v || !v.arabic || String(v.translation).includes(OLD_PLACEHOLDER))) cur.delete();
+            cur.continue();
+          };
+          tx.oncomplete = tx.onerror = tx.onabort = resolve;
+        });
+      } catch (e) {}
+    }
+
     async function refreshOfflineStatsUI() {
+      await purgeBadSurahs();
       const keys = await getSavedSurahNumbers();
       keys.forEach(k => state.savedSurahsSet.add(Number(k)));
       document.getElementById("offlineStatsText").textContent =
@@ -1541,7 +1575,7 @@
       await loadSurahData(surahNum);
 
       const cache = "caches" in window ? await caches.open(AUDIO_CACHE_NAME) : null;
-      let done = 0;
+      let done = 0, failed = 0;
 
       for (let a = 1; a <= surahMeta.ayahs; a++) {
         const urls = getAlafasyAudioUrls(surahNum, a);
@@ -1553,9 +1587,10 @@
               let resp = await fetch(urls[0]);
               if (!resp.ok) resp = await fetch(urls[1]);
               if (resp.ok) await cache.put(cacheKey, resp);
-            } catch (e) {}
+              else failed++;
+            } catch (e) { failed++; }
           }
-        }
+        } else failed++;
         done++;
         const pct = Math.round((done / surahMeta.ayahs) * 100);
         fill.style.width = `${pct}%`;
@@ -1563,6 +1598,12 @@
       }
 
       btn.disabled = false;
+      if (failed || missingSurahs.has(surahNum)) {
+        status.textContent = `সূরা ${surahMeta.bn} পুরো সেভ হয়নি${failed ? ` (${toBnNum(failed)} আয়াতের অডিও বাকি)` : ""}। ইন্টারনেট ঠিক থাকলে আবার চাপুন।`;
+        updateAudioOfflineBadge();
+        refreshOfflineStatsUI();
+        return;
+      }
       status.textContent = `✓ সূরা ${surahMeta.bn} সম্পূর্ণভাবে অফলাইনে সেভ হয়েছে!`;
       updateAudioOfflineBadge();
       refreshOfflineStatsUI();
@@ -1591,9 +1632,13 @@
       }
 
       btn.disabled = false;
-      status.textContent = "✓ সম্পূর্ণ ১১৪ সূরার আরবি, অনুবাদ ও তাফসীর অফলাইনে সেভ হয়েছে!";
       refreshOfflineStatsUI();
       renderSurahList(document.getElementById("surahSearchInput").value);
+      if (missingSurahs.size) {
+        status.textContent = `${toBnNum(missingSurahs.size)} টি সূরা সেভ হয়নি। ইন্টারনেট ঠিক থাকলে আবার চাপুন।`;
+        return;
+      }
+      status.textContent = "✓ সম্পূর্ণ ১১৪ সূরার আরবি, অনুবাদ ও তাফসীর অফলাইনে সেভ হয়েছে!";
       showToast("সম্পূর্ণ ১১৪ সূরা অফলাইনে সেভ হয়েছে!");
     });
 
@@ -2137,7 +2182,7 @@
   document.body.appendChild(tabBar);
 
   const panes = {};
-  ["audio", "read", "fav", "dl", "learn", "salah", "wudu", "dua"].forEach((id) => {
+  ["audio", "read", "fav", "dl", "learn", "salah", "wudu", "dua", "clock", "times", "qibla"].forEach((id) => {
     const p = document.createElement("section");
     p.className = "tab-pane";
     p.id = "pane-" + id;
@@ -2229,7 +2274,7 @@
   /* একটি সূরার টেক্সট + অডিও সংরক্ষণ। onProgress(done,total) */
   async function saveSurahOffline(n, withAudio, onProgress, shouldStop) {
     await loadSurahData(n);
-    if (!withAudio) return true;
+    if (!withAudio) return !missingSurahs.has(n);
     if (!("caches" in window)) return false;
     const cache = await caches.open(AUDIO_CACHE_NAME);
     const total = SURAHS[n - 1].ayahs;
@@ -2245,6 +2290,7 @@
     }
     await Promise.all([worker(), worker(), worker(), worker()]);
     if (!failed && !(shouldStop && shouldStop())) {
+      if (missingSurahs.has(n)) return false;
       audioDone.add(n);
       saveJSON(AUDIO_DONE_KEY, Array.from(audioDone));
       return true;
@@ -2370,11 +2416,16 @@
     const verses = await loadSurahData(readSurah);
     if (my !== readToken) return;
     const meta = SURAHS[readSurah - 1];
+    if (missingSurahs.has(readSurah) && !Object.values(verses).some((v) => v.arabic)) {
+      body.innerHTML = '<div class="empty-note">এই সূরাটি এখনো ফোনে সেভ হয়নি।<br>ইন্টারনেট চালু করে আবার খুলুন, অথবা "ডাউনলোড" ট্যাব থেকে সব সূরা সেভ করুন।</div>';
+      measureHeads();
+      return;
+    }
     let html = '<div class="rd-now"><span id="rdNowText"></span></div>';
     if (readSurah !== 1 && readSurah !== 9) html += '<div class="rd-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>';
     for (let a = 1; a <= meta.ayahs; a++) {
       const v = verses[a];
-      if (!v) continue;
+      if (!v || !v.arabic) continue;
       html += `<div class="rd-ayah" data-a="${a}">
         <div class="rd-tag"><span>${meta.bn} • আয়াত ${bn(a)}</span><button data-play="${a}">▶ শুনুন</button></div>
         <div class="rd-ar">${v.arabic} <span class="ayah-end-badge">${toArNum(a)}</span></div>
@@ -2490,6 +2541,7 @@
           <div class="dl-status" id="clStat"></div>
         </div>
       </div>`;
+    if (window.guideAudio) window.guideAudio.decorateDownloads(panes.dl.querySelector(".pane-body"));
     measureHeads();
     storageText().then((t) => { const el = $("dlStorage"); if (el) el.textContent = t || "অফলাইনে সংরক্ষণের ব্যবস্থাপনা"; });
     $("dlAllText").addEventListener("click", downloadAllText);
@@ -2509,10 +2561,11 @@
       st.textContent = `সেভ হচ্ছে: ${bn(s)} / ১১৪ সূরা (${bn(pct)}%)`;
     }
     btn.disabled = false;
-    st.textContent = "✓ ১১৪ সূরার লেখা অফলাইনে সেভ হয়েছে!";
     const c = (await getSavedSurahNumbers()).length;
     const el = $("dlTextCount"); if (el) el.textContent = bn(c);
     if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
+    if (c < 114) { st.textContent = `${bn(114 - c)} টি সূরা সেভ হয়নি। ইন্টারনেট ঠিক থাকলে আবার চাপুন।`; return; }
+    st.textContent = "✓ ১১৪ সূরার লেখা অফলাইনে সেভ হয়েছে!";
     showToast("সম্পূর্ণ লেখা অফলাইনে সেভ হয়েছে");
   }
 
@@ -2744,7 +2797,9 @@
     return rows;
   }
 
-  function speak(text, rate) {
+  function speak(text, rate, el) {
+    // অ্যাপের সাথে থাকা অডিও ফাইল (অফলাইন) থাকলে সেটাই বাজবে
+    if (window.guideAudio && window.guideAudio.has(text)) return window.guideAudio.tap(el, { text });
     try {
       if (!("speechSynthesis" in window)) { showToast("এই ব্রাউজারে ভয়েস সাপোর্ট নেই"); return; }
       if (!audioEl.paused) audioEl.pause();
@@ -2774,9 +2829,9 @@
           <li>আয়াত পড়ার সময় <b>ধীরে ও স্পষ্ট</b> পড়ুন, তাড়াহুড়া করবেন না (তারতীল)।</li>
           <li>আয়াতের শেষে সংখ্যাসহ গোল চিহ্ন (যেমন <span class="ayah-end-badge" style="font-size:18px">١</span>) এলে থামুন।</li>
           <li>শুরুতে একজন শিক্ষক বা ক্বারীর তিলাওয়াত <b>শুনে শুনে</b> শিখুন।</li></ol>
-          <div class="ln-note">দ্রষ্টব্য: নিচের ভয়েস আপনার ফোনের আরবি টেক্সট-টু-স্পিচ (কম্পিউটারাইজড) ভয়েস। শুধু প্রাথমিক ধারণার জন্য। নির্ভুল উচ্চারণের জন্য নিচের "রিডিং" ট্যাবে ক্বারীর আসল তিলাওয়াত শুনুন (▶ শুনুন) ও শিক্ষকের কাছে শিখুন।</div>`)}
+          <div class="ln-note">দ্রষ্টব্য: নিচের অক্ষরের অডিও কম্পিউটার-তৈরি (ইন্টারনেট ছাড়াও বাজে)। শুধু প্রাথমিক ধারণার জন্য। নির্ভুল উচ্চারণের জন্য "রিডিং" ট্যাবে ক্বারীর আসল তিলাওয়াত শুনুন (▶ শুনুন) ও শিক্ষকের কাছে শিখুন।</div>`)}
         ${sec("২. আরবি বর্ণমালা (২৯টি অক্ষর) 🔊", `<div class="ln-p">অক্ষরে ট্যাপ করুন — নাম শোনা যাবে। ডান থেকে বামে সাজানো।</div>
-          <div class="ln-grid" id="lnLetters">${LETTERS.map((it, i) => `<div class="ln-card ${i === lnSel ? "sel" : ""}" data-i="${i}">
+          <div class="ln-grid" id="lnLetters">${LETTERS.map((it, i) => `<div class="ln-card ${i === lnSel ? "sel" : ""}" data-i="${i}" data-clip="${it.nm}">
             <div class="ln-ar">${it.L}</div><div class="ln-nm">${it.bn}</div><div class="ln-sd">${it.sd}</div></div>`).join("")}</div>
           <div class="ln-note">ভারী (মোটা) অক্ষর ৭টি: <b>خ ص ض غ ط ق ظ</b> — মুখ ভরে মোটা সুরে পড়তে হয়। বাকিগুলো চিকন।</div>`)}
         ${sec("৩. হরকত ও চিহ্ন — অক্ষর বেছে শিখুন 🔊", `<div class="ln-p">নিচে অক্ষর বাছুন (অথবা উপরের বর্ণমালা থেকে ট্যাপ করুন)। তারপর প্রতিটি হরকতে ট্যাপ করে শুনুন।</div>
@@ -2810,7 +2865,7 @@
       $("lnLetters").querySelectorAll(".ln-card").forEach((x) => x.classList.toggle("sel", Number(x.dataset.i) === i));
       $("lnPick").value = i;
       renderSyl();
-      speak(LETTERS[i].nm);
+      speak(LETTERS[i].nm, undefined, c);
     });
     $("lnPick").addEventListener("change", (e) => {
       lnSel = Number(e.target.value);
@@ -2823,7 +2878,7 @@
   }
   function sylClick(e) {
     const s = e.target.closest("[data-say]");
-    if (s) speak(s.dataset.say);
+    if (s) speak(s.dataset.say, undefined, s);
   }
   function renderSyl() {
     const it = LETTERS[lnSel];
@@ -2839,7 +2894,8 @@
     $("lnMadd").innerHTML = m.map((r) => `<div class="ln-syl" data-say="${r.a}"><div class="ln-ar">${r.a}</div><div class="ln-bn">${r.b}</div><div class="ln-lbl">${r.t}</div></div>`).join("");
   }
   function openGuide(id) {
-    if (!audioEl.paused) audioEl.pause();
+    // সময়/কিবলা পাতা দেখার সময় তিলাওয়াত চলতে থাকবে
+    if (!audioEl.paused && !["clock", "times", "qibla"].includes(id)) audioEl.pause();
     currentTab = id;
     chromeShowSafe();
     document.body.classList.add("learn-open");
@@ -2859,7 +2915,7 @@
     if (c.ol) h += items("ol", c.ol);
     if (c.ul) h += items("ul", c.ul);
     if (c.duas) h += c.duas.map((d) => `<div class="g-dua"><div class="g-dua-t">${d.t}</div>
-      <button type="button" class="g-ar" data-say="${esc(d.speak || d.ar)}">${d.ar}</button>
+      <button type="button" class="g-ar" ${d.ayah ? `data-ayah="${d.ayah.join(":")}"` : `data-say="${esc(d.speak || d.ar)}"`}>${d.ar}</button>
       <div class="g-say">${d.say}</div><div class="g-mean">অর্থ: ${d.bn}</div><div class="g-src">${d.src}</div></div>`).join("");
     if (c.surahs) h += `<div class="g-surahs">${c.surahs.map(([n, label, a]) => `<button type="button" data-surah="${n}" data-a="${a || 1}">📖 ${label}</button>`).join("")}</div>`;
     if (c.note) h += `<div class="ln-note">${c.note}</div>`;
@@ -2876,8 +2932,10 @@
         <div class="pane-body">${g.sections.map(guideSection).join("")}</div>`;
       p.addEventListener("click", (e) => {
         if (e.target.closest("[data-back]")) return goBack();
+        const rec = e.target.closest("[data-ayah]");
+        if (rec && window.guideAudio) return window.guideAudio.tap(rec, { ayah: rec.dataset.ayah.split(":").map(Number) });
         const say = e.target.closest("[data-say]");
-        if (say) return speak(say.dataset.say);
+        if (say) return speak(say.dataset.say, undefined, say);
         const sb = e.target.closest("[data-surah]");
         if (sb) openInReader(Number(sb.dataset.surah), Number(sb.dataset.a));
       });
@@ -2913,6 +2971,18 @@
   renderFavs();
   if (typeof refreshOfflineStatsUI === "function") refreshOfflineStatsUI();
   window.__quranTabs = { switchTab, pushView, showReader, goMenu, goBack, isReader: () => currentTab === "home" && readerOpen };
+  window.__quranAudio = {
+    toast: showToast,
+    pauseMain: () => { if (!audioEl.paused) audioEl.pause(); },
+    source: (s, a) => getAudioSourceForAyah(s, a, true),
+    isCached: isAyahAudioCached,
+    ayahCount: (n) => SURAHS[n - 1].ayahs,
+    cacheAyah: async (s, a) => ("caches" in window ? cacheAyahAudio(await caches.open(AUDIO_CACHE_NAME), s, a) : false),
+    loadText: loadSurahData,
+    isTextSaved: async (n) => { const v = await getSurahFromDB(n); return !!v && Object.keys(v).length >= SURAHS[n - 1].ayahs; },
+    savedTextCount: async () => (await getSavedSurahNumbers()).length
+  };
+  window.dispatchEvent(new Event("quran:tabs-ready"));
 })();
 
 

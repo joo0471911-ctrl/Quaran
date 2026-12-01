@@ -1514,6 +1514,7 @@
     }
 
     /* ===== পড়া ট্যাবের মূল মেনু ===== */
+    #project-hub-hero { width: calc(100% - 20px); } /* হেডার ও কার্ডের সাথে একই লাইনে */
     .home-menu-list { position: relative; z-index: 1; display: none; flex-direction: column; gap: 10px; padding: 4px 10px 84px; }
     body.home-menu .home-menu-list { display: flex; }
     body.home-menu .quick-nav,
@@ -1628,6 +1629,21 @@
         <span class="hm-txt">দৈনন্দিন দোয়া ও যিকির<small>আরবি, বাংলা উচ্চারণ, অর্থ ও উৎস</small></span>
         <span class="hm-arr" aria-hidden="true">›</span>
       </button>
+      <button type="button" class="hm-card" data-open="clock">
+        <span class="hm-ic" aria-hidden="true">🕰️</span>
+        <span class="hm-txt">নামাজের সময় ও ঘড়ি<small id="hmClockSub">পরবর্তী ওয়াক্ত ও কত সময় বাকি</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="times">
+        <span class="hm-ic" aria-hidden="true">📅</span>
+        <span class="hm-txt">আজকের তারিখ ও সময়সূচি<small id="hmTimesSub">বার, হিজরি ও ইংরেজি তারিখ, ৫ ওয়াক্ত</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="qibla">
+        <span class="hm-ic" aria-hidden="true">🕋</span>
+        <span class="hm-txt">কিবলার দিক<small id="hmQiblaSub">আপনার অবস্থান থেকে কাবা কোন দিকে</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
     </nav>
 
     <!-- Single-Screen Unified Reader -->
@@ -1683,7 +1699,7 @@
 
         <!-- Bangla Tafsir -->
         <section class="reading-block" id="sectionTafsir">
-          <div class="block-label">তাফসীর (আহসানুল বায়ান)</div>
+          <div class="block-label">তাফসীর</div>
           <div class="tafsir-text" id="tafsirText">...</div>
         </section>
 
@@ -1817,7 +1833,7 @@
     <!-- Right Drawer: Display Settings & Offline Manager -->
     <aside class="modal-panel right" id="settingsDrawer" aria-label="সেটিংস">
       <div class="panel-header">
-        <div class="panel-title">পড়ার ও অফলাইন সেটিংস <span style="font-size:12px;color:var(--accent-gold)">• ভার্সন v27</span></div>
+        <div class="panel-title">পড়ার ও অফলাইন সেটিংস <span style="font-size:12px;color:var(--accent-gold)">• ভার্সন v29</span></div>
         <button class="icon-btn" id="closeSettingsBtn">✕</button>
       </div>
       <div class="settings-body">
@@ -1857,7 +1873,7 @@
             <input type="checkbox" id="toggleTranslation" checked />
           </label>
           <label class="toggle-row">
-            <span>বাংলা তাফসীর (আহসানুল বায়ান)</span>
+            <span>বাংলা তাফসীর</span>
             <input type="checkbox" id="toggleTafsir" checked />
           </label>
           <label class="toggle-row">
@@ -1920,9 +1936,13 @@
     <div class="status-toast" id="statusToast">লোড হচ্ছে...</div>
   </div>
 
-  <script src="guides.js?v=27"></script>
-  <script src="script.js?v=27"></script>
-  <script src="hub-hero.js?v=27"></script>
+  <script src="guides.js?v=29"></script>
+  <script src="prayer-lib.js?v=29"></script>
+  <script src="script.js?v=29"></script>
+  <script src="prayer.js?v=29"></script>
+  <script src="audio-index.js?v=29"></script>
+  <script src="guide-audio.js?v=29"></script>
+  <script src="hub-hero.js?v=29"></script>
   <script>
     window.addEventListener("error", function(ev) {
       var banner = document.getElementById("statusToast");
