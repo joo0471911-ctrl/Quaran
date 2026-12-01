@@ -1673,7 +1673,7 @@
 
     // Keyboard Navigation
     document.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
       if (e.key === "Escape" && state.isFullscreenArabic) {
         closeFullscreenArabic();
       } else if (e.key === "ArrowRight") {
@@ -2106,6 +2106,24 @@
     .rd-ar{direction:rtl;text-align:center;font-family:var(--arabic-font);line-height:2.1;color:var(--text-primary);word-spacing:5px}
     .rd-bn{margin-top:10px;font-size:var(--bangla-size);line-height:1.75;color:var(--text-secondary);text-align:center}
     .rd-tag{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:6px}
+    .rd-bn{white-space:pre-line}
+    .rd-own{display:block;margin-top:4px;font-size:11.5px;color:var(--accent-gold)}
+    .rd-bar button.on{background:var(--accent-gold);border-color:var(--accent-gold);color:#14120a}
+    body.rd-editing .bottom-dock{display:none !important}
+    body.rd-editing #pane-read .pane-body{padding-bottom:100px}
+    .rd-pager{display:flex;gap:6px;margin-bottom:10px}
+    .rd-pager button,.rd-pager select,.rd-reset,.rd-done{border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+    .rd-pager select{flex:1;min-width:0}
+    .rd-edit button:disabled{opacity:.4;cursor:default}
+    .rd-page{border:2px solid var(--accent-gold);border-radius:16px;padding:12px 8px;margin-bottom:12px;background:rgba(234,179,8,.06)}
+    .rd-check{display:flex;align-items:center;gap:10px;padding:8px 4px;font-size:14.5px;cursor:pointer}
+    .rd-check input{width:20px;height:20px;flex-shrink:0;accent-color:var(--accent-green)}
+    .rd-hidden-note{font-size:13px;color:var(--text-muted);padding:2px 4px}
+    .rd-text{display:block;width:100%;box-sizing:border-box;min-height:110px;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-size:var(--bangla-size);line-height:1.75;resize:vertical}
+    .rd-text:focus{outline:2px solid var(--accent-green);outline-offset:1px}
+    .rd-status{font-size:12px;color:var(--text-muted);margin:6px 4px}
+    .rd-done{display:block;width:100%;margin-top:12px;background:var(--accent-green);border-color:var(--accent-green);color:#05140b}
+    .rd-help{font-size:12px;color:var(--text-muted);text-align:center;margin:10px 6px;line-height:1.6}
     .rd-tag button{border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--accent-green);border-radius:999px;padding:3px 10px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
     .dl-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;margin-bottom:12px}
     .dl-title{font-size:15.5px;font-weight:700;color:var(--accent-green);margin-bottom:6px}
@@ -2203,8 +2221,13 @@
     switchTab("home");
     pushView();
   }
-  function goMenu() {
+  // অ্যাপ নিজে অডিও থামালে প্লে বাটন ও অবস্থাও "থামানো" হতে হবে
+  function stopRecitation() {
     if (!audioEl.paused) audioEl.pause();
+    updatePlayButtonIcon(false);
+  }
+  function goMenu() {
+    stopRecitation();
     readerOpen = false;
     if (state.settings.focusReadingMode) {
       state.settings.focusReadingMode = false;
@@ -2220,6 +2243,7 @@
   function chromeShowSafe() { document.body.classList.remove("scroll-hide-chrome"); }
   function switchTab(id) {
     currentTab = id;
+    if (id !== "read" && rdEditing) setEditing(false);
     tabBar.querySelectorAll(".app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
     Object.keys(panes).forEach((k) => panes[k].classList.toggle("open", k === id));
     if (state.settings.focusReadingMode && id !== "home") toggleFocusReadingMode(false);
@@ -2389,11 +2413,17 @@
           <select id="rdSurah" aria-label="সূরা">${SURAHS.map((s) => `<option value="${s.n}">${bn(s.n)}. ${s.bn} (${bn(s.ayahs)})</option>`).join("")}</select>
           <button id="rdMinus" aria-label="লেখা ছোট">A-</button>
           <button id="rdPlus" aria-label="লেখা বড়">A+</button>
+          <button id="rdEdit" aria-label="এডিট" title="এডিট" aria-pressed="false">✎</button>
           <button id="rdFav" aria-label="পছন্দ">♥</button>
         </div>
       </div>
       <div class="pane-body" id="rdBody"></div>`;
-    $("rdSurah").addEventListener("change", (e) => { readSurah = Number(e.target.value); renderReading(true); });
+    $("rdSurah").addEventListener("change", (e) => {
+      readSurah = Number(e.target.value);
+      if (rdEditing) { editAyah = 1; renderEdit(); } else renderReading(true);
+    });
+    $("rdEdit").addEventListener("click", () => (rdEditing ? closeEditor() : openEditor()));
+    bindEditor($("rdBody"));
     $("rdMinus").addEventListener("click", () => { readFontSize = Math.max(22, readFontSize - 4); applyReadFont(); });
     $("rdPlus").addEventListener("click", () => { readFontSize = Math.min(72, readFontSize + 4); applyReadFont(); });
     $("rdFav").addEventListener("click", () => toggleFav(readSurah));
@@ -2407,6 +2437,7 @@
 
   async function renderReading(force) {
     const my = ++readToken;
+    setEditing(false);
     if (!force && readSurah === 1 && state.surah !== 1) readSurah = state.surah;
     else if (!force) readSurah = state.surah;
     $("rdSurah").value = readSurah;
@@ -2429,7 +2460,7 @@
       html += `<div class="rd-ayah" data-a="${a}">
         <div class="rd-tag"><span>${meta.bn} • আয়াত ${bn(a)}</span><button data-play="${a}">▶ শুনুন</button></div>
         <div class="rd-ar">${v.arabic} <span class="ayah-end-badge">${toArNum(a)}</span></div>
-        <div class="rd-bn">${esc(v.translation)}</div></div>`;
+        ${rdTranslationHTML(readSurah, a, v.translation)}</div>`;
     }
     body.innerHTML = html || '<div class="empty-note">এই সূরা লোড করা যায়নি। ইন্টারনেট চালু করে আবার চেষ্টা করুন।</div>';
     applyReadFont();
@@ -2438,6 +2469,169 @@
     setNowChip(1);
     measureHeads();
     trackReading(true);
+  }
+
+  /* ---------- রিডিং মোডের এডিট: এক পাতায় এক আয়াত; বাংলা অনুবাদ লেখা, দেখানো বা লুকানো ----------
+     আরবি আয়াত কখনো বদলানো যায় না। নিজের লেখা আলাদা রাখা হয়, আসল অনুবাদ অক্ষত থাকে। */
+  const RD_EDIT_KEY = "quran_rd_edits_v1";   // { "সূরা:আয়াত": { t: নিজের লেখা, h: 1 = লুকানো } }
+  const RD_HIDE_KEY = "quran_rd_hidebn_v1";  // সব আয়াতে অনুবাদ লুকানো
+  let rdEdits = loadJSON(RD_EDIT_KEY, {});
+  let rdHideAll = loadJSON(RD_HIDE_KEY, false) === true;
+  let rdEditing = false, editAyah = 1;
+
+  function rdStore(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  }
+  function rdSet(k, patch) {
+    const entry = Object.assign({}, rdEdits[k], patch);
+    Object.keys(entry).forEach((x) => { if (entry[x] === undefined) delete entry[x]; });
+    if (Object.keys(entry).length) rdEdits[k] = entry; else delete rdEdits[k];
+    return rdStore(RD_EDIT_KEY, rdEdits);
+  }
+  function rdTranslationHTML(s, a, original) {
+    const entry = rdEdits[s + ":" + a] || {};
+    if (rdHideAll || entry.h) return "";
+    const own = typeof entry.t === "string";
+    const text = String(own ? entry.t : original);
+    if (!text.trim()) return "";
+    return `<div class="rd-bn">${esc(text)}${own ? '<span class="rd-own">✎ আপনার সম্পাদিত অনুবাদ</span>' : ""}</div>`;
+  }
+
+  function setEditing(on) {
+    rdEditing = on;
+    document.body.classList.toggle("rd-editing", on);
+    const b = $("rdEdit");
+    if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+  }
+  // যে আয়াতটি বাজছে বা পর্দায় দেখা যাচ্ছে
+  function currentReadAyah() {
+    const body = $("rdBody");
+    const playing = body.querySelector(".rd-ayah.playing");
+    if (playing) return Number(playing.dataset.a);
+    const top = body.getBoundingClientRect().top + (document.body.classList.contains("scroll-hide-chrome") ? 40 : parseInt(getComputedStyle(panes.read).getPropertyValue("--ph")) || 130);
+    for (const r of body.querySelectorAll(".rd-ayah")) if (r.getBoundingClientRect().bottom > top + 10) return Number(r.dataset.a);
+    return 1;
+  }
+  function openEditor() {
+    editAyah = currentReadAyah();
+    stopRecitation();
+    setEditing(true);
+    chromeShow();
+    pushView();
+    $("rdBody").innerHTML = "";
+    renderEdit();
+  }
+  async function closeEditor() {
+    const a = editAyah;
+    await renderReading(true);
+    const row = $("rdBody").querySelector(`.rd-ayah[data-a="${a}"]`);
+    if (!row || rdEditing) return;
+    paneIgnoreUntil = Date.now() + 1100;
+    row.scrollIntoView({ block: "center" });
+    setNowChip(a);
+  }
+  function stepPage(d) {
+    let s = readSurah, a = editAyah + d;
+    if (a < 1) { if (s === 1) return; s--; a = SURAHS[s - 1].ayahs; }
+    else if (a > SURAHS[s - 1].ayahs) { if (s === 114) return; s++; a = 1; }
+    readSurah = s;
+    editAyah = a;
+    renderEdit();
+  }
+
+  async function renderEdit() {
+    const my = ++readToken;
+    const s = readSurah, meta = SURAHS[s - 1];
+    const a = editAyah = Math.min(Math.max(1, editAyah), meta.ayahs);
+    $("rdSurah").value = s;
+    updateReadFavBtn();
+    const body = $("rdBody");
+    if (!body.querySelector(".rd-edit")) body.innerHTML = '<div class="empty-note">লোড হচ্ছে...</div>';
+    const verses = await loadSurahData(s);
+    if (my !== readToken || !rdEditing) return;
+    const v = verses[a];
+    const has = Boolean(v && v.arabic);
+    const entry = rdEdits[s + ":" + a] || {};
+    const own = typeof entry.t === "string";
+    let options = "";
+    for (let i = 1; i <= meta.ayahs; i++) options += `<option value="${i}"${i === a ? " selected" : ""}>আয়াত ${bn(i)}</option>`;
+    body.innerHTML = `<div class="rd-edit" data-s="${s}" data-a="${a}">
+      <div class="rd-pager">
+        <button type="button" data-step="-1"${s === 1 && a === 1 ? " disabled" : ""}>← আগের</button>
+        <select class="rd-jump" aria-label="আয়াতে যান">${options}</select>
+        <button type="button" data-step="1"${s === 114 && a === meta.ayahs ? " disabled" : ""}>পরের →</button>
+      </div>
+      <div class="rd-tag"><span>সূরা ${meta.bn} • আয়াত ${bn(a)} / ${bn(meta.ayahs)}</span></div>
+      <div class="rd-page">${has
+        ? `<div class="rd-ar">${v.arabic} <span class="ayah-end-badge">${toArNum(a)}</span></div>`
+        : '<div class="empty-note">এই আয়াত এখনো ফোনে সেভ হয়নি।<br>ইন্টারনেট চালু করে আবার খুলুন।</div>'}</div>
+      ${has ? `<label class="rd-check"><input type="checkbox" class="rd-show"${entry.h ? "" : " checked"}> এই আয়াতের বাংলা অনুবাদ দেখান</label>
+      <label class="rd-check"><input type="checkbox" class="rd-showall"${rdHideAll ? "" : " checked"}> সব আয়াতে বাংলা অনুবাদ দেখান</label>
+      <div class="rd-hidden-note"></div>
+      <div class="rd-textbox">
+        <textarea class="rd-text" aria-label="বাংলা অনুবাদ" placeholder="বাংলা অনুবাদ লিখুন">${esc(own ? entry.t : v.translation)}</textarea>
+        <div class="rd-status" aria-live="polite">${own ? "✎ আপনার সম্পাদিত অনুবাদ" : "লিখলে নিজে থেকেই সেভ হবে"}</div>
+        <button type="button" class="rd-reset"${own ? "" : " disabled"}>↺ আসল অনুবাদ ফেরত আনুন</button>
+      </div>` : ""}
+      <button type="button" class="rd-done">✓ সম্পন্ন</button>
+      <div class="rd-help">আরবি আয়াত বদলানো যায় না। আপনার পরিবর্তন শুধু এই ফোনে, রিডিং ট্যাবে দেখা যাবে।</div>
+    </div>`;
+    body.querySelector(".rd-edit").original = has ? String(v.translation) : "";
+    applyReadFont();
+    syncEditVisibility();
+    fitTextarea();
+    paneIgnoreUntil = Date.now() + 500;
+    body.scrollTop = 0;
+    measureHeads();
+  }
+  function syncEditVisibility() {
+    const box = $("rdBody").querySelector(".rd-edit");
+    if (!box || !box.querySelector(".rd-text")) return;
+    const one = box.querySelector(".rd-show");
+    one.disabled = rdHideAll;
+    const hidden = rdHideAll || !one.checked;
+    box.querySelector(".rd-textbox").hidden = hidden;
+    box.querySelector(".rd-hidden-note").textContent = rdHideAll ? "সব আয়াতে বাংলা অনুবাদ লুকানো আছে।" : hidden ? "এই আয়াতের বাংলা অনুবাদ লুকানো আছে।" : "";
+  }
+  function fitTextarea() {
+    const t = $("rdBody").querySelector(".rd-text");
+    if (!t || !t.offsetParent) return;
+    t.style.height = "auto";
+    t.style.height = t.scrollHeight + 4 + "px";
+  }
+  function bindEditor(body) {
+    body.addEventListener("input", (e) => {
+      if (!e.target.classList.contains("rd-text")) return;
+      const box = e.target.closest(".rd-edit");
+      const own = e.target.value !== box.original;
+      const ok = rdSet(box.dataset.s + ":" + box.dataset.a, { t: own ? e.target.value : undefined });
+      box.querySelector(".rd-status").textContent = ok ? "✓ এই ফোনে সেভ হয়েছে" : "সেভ করা গেল না — ফোনের জায়গা পরীক্ষা করুন";
+      box.querySelector(".rd-reset").disabled = !own;
+      fitTextarea();
+    });
+    body.addEventListener("change", (e) => {
+      const t = e.target, box = t.closest(".rd-edit");
+      if (!box) return;
+      if (t.classList.contains("rd-jump")) { editAyah = Number(t.value); renderEdit(); return; }
+      let ok = true;
+      if (t.classList.contains("rd-show")) ok = rdSet(box.dataset.s + ":" + box.dataset.a, { h: t.checked ? undefined : 1 });
+      else if (t.classList.contains("rd-showall")) { rdHideAll = !t.checked; ok = rdStore(RD_HIDE_KEY, rdHideAll); }
+      else return;
+      if (!ok) showToast("সেভ করা গেল না — ফোনের জায়গা পরীক্ষা করুন");
+      syncEditVisibility();
+      fitTextarea();
+    });
+    body.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      const box = b && b.closest(".rd-edit");
+      if (!box) return;
+      if (b.dataset.step) stepPage(Number(b.dataset.step));
+      else if (b.classList.contains("rd-done")) closeEditor();
+      else if (b.classList.contains("rd-reset") && window.confirm("আপনার লেখা মুছে আসল অনুবাদ ফেরত আনবেন?")) {
+        if (!rdSet(box.dataset.s + ":" + box.dataset.a, { t: undefined })) showToast("সেভ করা গেল না");
+        renderEdit();
+      }
+    });
   }
 
   /* ======================= ৪. পছন্দ ======================= */
@@ -2649,6 +2843,7 @@
     pane.addEventListener("scroll", (e) => {
       const el = e.target;
       if (!el.classList || !el.classList.contains("pane-body")) return;
+      if (pane === panes.read && rdEditing) return;
       if (Date.now() < paneIgnoreUntil) { lastTop.set(el, el.scrollTop); return; }
       const prev = lastTop.get(el) || 0;
       const cur = el.scrollTop;
@@ -2681,7 +2876,12 @@
     panes.read.addEventListener("touchend", (e) => {
       if (!e.target.closest("#rdBody") || !e.changedTouches.length) return;
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) {
+      const swiped = Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2;
+      if (rdEditing) { // এডিট মোডে সোয়াইপ = এক আয়াত আগে/পরে
+        if (swiped && !e.target.closest("textarea, select, input, label")) stepPage(dx < 0 ? 1 : -1);
+        return;
+      }
+      if (swiped) {
         const next = dx < 0 ? readSurah + 1 : readSurah - 1;
         if (next >= 1 && next <= 114) { readSurah = next; renderReading(true); showToast(`সূরা ${SURAHS[next - 1].bn}`); }
         return;
@@ -2692,7 +2892,7 @@
     }, { passive: true });
     // ডেস্কটপ: ক্লিকে টগল
     panes.read.addEventListener("click", (e) => {
-      if (e.pointerType === "touch" || "ontouchstart" in window) return;
+      if (e.pointerType === "touch" || "ontouchstart" in window || rdEditing) return;
       if (e.target.closest("#rdBody") && !e.target.closest("button")) document.body.classList.toggle("scroll-hide-chrome");
     });
   })();
@@ -2715,7 +2915,7 @@
   }
   let lastTracked = 0;
   function trackReading(scroll) {
-    if (currentTab !== "read") return;
+    if (currentTab !== "read" || rdEditing) return;
     const playing = !audioEl.paused && !audioEl.ended;
     if ((playing || state.isAudioPlaying) && state.surah !== readSurah) {
       readSurah = state.surah;
@@ -2802,7 +3002,7 @@
     if (window.guideAudio && window.guideAudio.has(text)) return window.guideAudio.tap(el, { text });
     try {
       if (!("speechSynthesis" in window)) { showToast("এই ব্রাউজারে ভয়েস সাপোর্ট নেই"); return; }
-      if (!audioEl.paused) audioEl.pause();
+      stopRecitation();
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "ar-SA";
@@ -2895,7 +3095,7 @@
   }
   function openGuide(id) {
     // সময়/কিবলা পাতা দেখার সময় তিলাওয়াত চলতে থাকবে
-    if (!audioEl.paused && !["clock", "times", "qibla"].includes(id)) audioEl.pause();
+    if (!["clock", "times", "qibla"].includes(id)) stopRecitation();
     currentTab = id;
     chromeShowSafe();
     document.body.classList.add("learn-open");
@@ -2957,6 +3157,7 @@
     if (isSyncFullscreenOpen) { closeSyncFullscreen(); pushView(); return; }
     if (state.isFullscreenArabic) { closeFullscreenArabic(); pushView(); return; }
     if (document.querySelector(".modal-panel.open")) { closeDrawers(); if (away()) pushView(); return; }
+    if (rdEditing) { closeEditor(); pushView(); return; }
     if (away()) goMenu();
   });
   try { if ("speechSynthesis" in window) window.speechSynthesis.getVoices(); } catch (e) {}
@@ -2973,7 +3174,7 @@
   window.__quranTabs = { switchTab, pushView, showReader, goMenu, goBack, isReader: () => currentTab === "home" && readerOpen };
   window.__quranAudio = {
     toast: showToast,
-    pauseMain: () => { if (!audioEl.paused) audioEl.pause(); },
+    pauseMain: stopRecitation,
     source: (s, a) => getAudioSourceForAyah(s, a, true),
     isCached: isAyahAudioCached,
     ayahCount: (n) => SURAHS[n - 1].ayahs,
