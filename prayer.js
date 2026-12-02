@@ -191,7 +191,7 @@
     .pt-msg:empty{display:none}
     .pt-note{margin-top:10px;font-size:12px;line-height:1.65;color:var(--text-muted);text-align:center}
     .pt-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:18px;padding:16px 12px;text-align:center}
-    .pt-clock{width:min(82%,300px);display:block;margin:0 auto}
+    .pt-clock{width:min(100%,560px);display:block;margin:0 auto}
     .pt-now{font-size:14px;color:var(--text-muted);margin-top:6px}
     .pt-lbl{font-size:13px;color:var(--text-muted);margin-top:12px}
     .pt-name{font-size:30px;font-weight:700;color:var(--accent-gold);line-height:1.35}
@@ -343,9 +343,10 @@
   /* ---------- ১) ঘড়ি ---------- */
   function clockSVG() {
     let dots = "";
+    const BN = "০১২৩৪৫৬৭৮৯";
     for (let i = 0; i < 12; i++) {
-      const a = (i * 30 * Math.PI) / 180;
-      dots += `<circle cx="${(150 + 128 * Math.sin(a)).toFixed(1)}" cy="${(150 - 128 * Math.cos(a)).toFixed(1)}" r="${i % 3 ? 4 : 7}" fill="var(--accent-gold)"/>`;
+      const a = (i * 30 * Math.PI) / 180, n = i || 12;
+      dots += `<text x="${(150 + 121 * Math.sin(a)).toFixed(1)}" y="${(150 - 121 * Math.cos(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${i % 3 ? 22 : 28}" font-weight="700" fill="var(--accent-gold)">${String(n).replace(/\d/g, (d) => BN[d])}</text>`;
     }
     return `<svg class="pt-clock" viewBox="0 0 300 300" role="img" aria-label="ঘড়ি">
       <circle cx="150" cy="150" r="147" fill="var(--bg-secondary)" stroke="var(--border-subtle)" stroke-width="3"/>

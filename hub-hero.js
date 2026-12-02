@@ -20,7 +20,7 @@
     titleGrad: 'ONE HUB',
     subtitle: 'কার্ডে একবার ট্যাপ করলে ফোকাস হবে, দুইবার ট্যাপ বা "খুলুন" চাপলে সাইট খুলবে।',
     startOpen: false,                     // true দিলে পেজ খুললে হিরো খোলা থাকবে (এখন গুটানো, বারে ৫টি সাইট দেখায়)
-    miniCount: 5,                         // গুটানো বারে কয়টি সাইট ছোট করে দেখাবে
+    miniCount: 6,                         // গুটানো বারে কয়টি সাইট ছোট করে দেখাবে
     openInNewTab: true,                   // false দিলে একই ট্যাবে খুলবে
     useFavicon: true                      // logo না থাকলে সাইটের favicon দেখাবে
   };
@@ -659,24 +659,20 @@
     R.next = h('button', { type: 'button', class: 'arrow r', 'aria-label': 'ডানে সরান', onclick: function () { stepScroll(1); } }, [icon(I.right, 20, 2.4)]);
     R.toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
 
-    var hero = R.hero = h('section', { class: 'hero' + (CONFIG.startOpen === false ? '' : ' is-open'), 'aria-label': 'প্রজেক্ট হাব' }, [
+    var hero = R.hero = h('section', { class: 'hero', 'aria-label': 'প্রজেক্ট হাব' }, [
       h('div', { class: 'nav' }, [
-        h('div', { class: 'brand' }, [h('span', { class: 'dot' }), 'PROJECT HUB', R.mini = h('span', { class: 'mini-row', 'aria-hidden': 'true' })]),
-        h('div', { class: 'actions' }, [
-          h('button', { type: 'button', class: 'edit-top', title: 'নির্বাচিত কার্ড এডিট করুন', 'aria-label': 'নির্বাচিত কার্ড এডিট করুন',
-            onclick: function () { if (list.length) openModal(String(active)); else openModal('new'); } }, [icon(I.edit, 15, 2.2)]),
-          R.toggle = h('button', { type: 'button', class: 'edit-top dd-btn', 'aria-expanded': CONFIG.startOpen === false ? 'false' : 'true', 'aria-controls': 'hub-body',
-            title: 'ড্রপডাউন: সাইট তালিকা খুলুন / বন্ধ করুন', onclick: function () { setOpen(!R.hero.classList.contains('is-open')); } },
-            [R.chev = icon(I.down, 18, 2.6)])
-        ])
+        R.tiles = h('div', { class: 'tiles', role: 'group', 'aria-label': 'প্রজেক্ট হাব' }),
+        h('button', { type: 'button', class: 'edit-top', title: 'এডিট', 'aria-label': 'কার্ড এডিট করুন',
+          onclick: function () { if (list.length) openModal(String(active)); else openModal('new'); } }, [icon(I.edit, 15, 2.2)])
       ]),
+      R.popbg = h('div', { class: 'pop-bg', onclick: function () { setOpen(false); } }),
       h('div', { class: 'body', id: 'hub-body' }, [h('div', { class: 'body-in' }, [
+        h('button', { type: 'button', class: 'pop-x', 'aria-label': 'বন্ধ করুন', text: '✕', onclick: function () { setOpen(false); } }),
         h('div', { class: 'head' }, [R.title, R.sub, R.now]),
         h('div', { class: 'stage' }, [R.row, R.prev, R.next, R.count])
       ])])
     ]);
 
-    if (CONFIG.startOpen === false) R.chev.style.transform = 'rotate(0deg)';
     root.appendChild(style);
     root.appendChild(hero);
     root.appendChild(R.modal);
@@ -689,19 +685,23 @@
     window.addEventListener('resize', updateArrows);
   }
   function renderMini() {
-    if (!R.mini) return;
-    R.mini.textContent = '';
-    var n = Math.max(0, parseInt(CONFIG.miniCount, 10) || 0);
-    list.slice(0, n).forEach(function (s) { R.mini.appendChild(makeLogo(s)); });
-    if (list.length > n && n) R.mini.appendChild(h('span', { class: 'more', text: '+' + (list.length - n) }));
-    R.toggle.setAttribute('aria-label', 'প্রজেক্ট হাব, ' + list.length + 'টি সাইট, ' + (R.hero.classList.contains('is-open') ? 'গুটান' : 'খুলুন'));
+    if (!R.tiles) return;
+    R.tiles.textContent = '';
+    var n = Math.max(1, parseInt(CONFIG.miniCount, 10) || 6);
+    for (var i = 0; i < n; i++) {
+      (function (i) {
+        var s = list[i];
+        var t = h('button', { type: 'button', class: 'tile' + (s ? '' : ' blank'), 'aria-label': s ? s.name : 'নতুন সাইট যোগ করুন',
+          onclick: function () { if (s) { setActive(i); setOpen(true); } else openModal('new'); } });
+        if (s) t.appendChild(makeLogo(s)); else t.appendChild(h('span', { class: 'plus', text: '+' }));
+        R.tiles.appendChild(t);
+      })(i);
+    }
   }
   function setOpen(open) {
     R.hero.classList.toggle('is-open', open);
-    R.toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    renderMini();
-    R.chev.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
-    if (open) setTimeout(function () { updateArrows(); scrollCardIntoView(active); }, 360);
+    R.hero.setAttribute('data-open', open ? '1' : '0');
+    if (open) setTimeout(function () { updateArrows(); scrollCardIntoView(active); }, 60);
   }
   function stepScroll(dir) {
     var card = R.row.querySelector('.card');
@@ -730,10 +730,22 @@
     '.mini-row .logo:first-child{margin-left:0}',
     '.mini-row .mono{font-size:12px}',
     '.mini-row .more{margin-left:5px;font-size:12px;font-weight:700;color:#22FF88}',
-    '.body{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .35s ease,visibility 0s .35s}',
-    '.hero.is-open .body{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .35s ease,visibility 0s}',
+    '.body{display:none}',
+    '.hero.is-open .body{display:block;position:fixed;z-index:70;left:10px;right:10px;top:50%;transform:translateY(-50%);max-width:1100px;margin:0 auto;max-height:90vh;overflow:auto;padding:30px 10px 16px;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:#0E141C;box-shadow:0 30px 80px rgba(0,0,0,.8);animation:popin .22s ease}',
+    '.pop-bg{display:none}',
+    '.hero.is-open .pop-bg{display:block;position:fixed;inset:0;z-index:69;background:rgba(0,0,0,.62)}',
+    '@keyframes popin{from{opacity:0;transform:translateY(-46%) scale(.96)}to{opacity:1;transform:translateY(-50%) scale(1)}}',
+    '.pop-x{position:absolute;top:6px;right:8px;z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:15px;cursor:pointer}',
+    '.hero{overflow:visible}',
+    '.nav{flex-wrap:nowrap;padding:0;gap:8px;align-items:center}',
+    '.tiles{flex:1;min-width:0;display:grid;grid-template-columns:repeat(6,1fr);gap:7px;align-items:start}',
+    '.tile{aspect-ratio:1/1;height:auto;width:100%;min-width:0;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;padding:4px;cursor:pointer;color:#9AA6B2}',
+    '.tile:active{transform:scale(.95)}',
+    '.tile .logo{width:100%;height:100%;max-width:46px;max-height:46px;border-width:1.5px;box-shadow:none}',
+    '.tile.blank{border-style:dashed}',
+    '.tile .plus{font-size:26px;line-height:1;font-weight:300}',
     '.body-in{overflow:hidden;min-height:0}',
-    '.hero:not(.is-open){padding-bottom:10px}',
+    '.hero{padding:10px 10px!important}',
     '.dd-btn svg{transition:transform .25s}',
     '.brand{cursor:default}',
     '.photo-prev{height:96px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.2);display:flex;align-items:flex-end;padding:6px 8px}',

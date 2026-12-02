@@ -1287,7 +1287,8 @@
     .scroll-chrome-pill {
       position: fixed;
       bottom: 16px;
-      left: 16px;
+      right: 16px;
+      left: auto;
       z-index: 52;
       display: none;
       align-items: center;
@@ -1609,9 +1610,14 @@
         <span class="hm-txt">কোরআন শরীফ — সূরার তালিকা<small>১১৪টি সূরা • আরবি, উচ্চারণ, অর্থ, তাফসীর ও অডিও</small></span>
         <span class="hm-arr" aria-hidden="true">›</span>
       </button>
-      <button type="button" class="hm-card" data-open="learn">
-        <span class="hm-ic" aria-hidden="true">🎓</span>
-        <span class="hm-txt">নতুনদের জন্য কোরআন শিখুন<small>আরবি অক্ষর, জবর-জের-পেশ ও নিয়মাবলী — সাউন্ডসহ</small></span>
+      <button type="button" class="hm-card" data-open="clock">
+        <span class="hm-ic" aria-hidden="true">🕰️</span>
+        <span class="hm-txt">নামাজের সময় ও ঘড়ি<small id="hmClockSub">পরবর্তী ওয়াক্ত ও কত সময় বাকি</small></span>
+        <span class="hm-arr" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="hm-card" data-open="times">
+        <span class="hm-ic" aria-hidden="true">📅</span>
+        <span class="hm-txt">আজকের তারিখ ও সময়সূচি<small id="hmTimesSub">বার, হিজরি ও ইংরেজি তারিখ, ৫ ওয়াক্ত</small></span>
         <span class="hm-arr" aria-hidden="true">›</span>
       </button>
       <button type="button" class="hm-card" data-open="salah">
@@ -1629,14 +1635,9 @@
         <span class="hm-txt">দৈনন্দিন দোয়া ও যিকির<small>আরবি, বাংলা উচ্চারণ, অর্থ ও উৎস</small></span>
         <span class="hm-arr" aria-hidden="true">›</span>
       </button>
-      <button type="button" class="hm-card" data-open="clock">
-        <span class="hm-ic" aria-hidden="true">🕰️</span>
-        <span class="hm-txt">নামাজের সময় ও ঘড়ি<small id="hmClockSub">পরবর্তী ওয়াক্ত ও কত সময় বাকি</small></span>
-        <span class="hm-arr" aria-hidden="true">›</span>
-      </button>
-      <button type="button" class="hm-card" data-open="times">
-        <span class="hm-ic" aria-hidden="true">📅</span>
-        <span class="hm-txt">আজকের তারিখ ও সময়সূচি<small id="hmTimesSub">বার, হিজরি ও ইংরেজি তারিখ, ৫ ওয়াক্ত</small></span>
+      <button type="button" class="hm-card" data-open="learn">
+        <span class="hm-ic" aria-hidden="true">🎓</span>
+        <span class="hm-txt">নতুনদের জন্য কোরআন শিখুন<small>আরবি অক্ষর, জবর-জের-পেশ ও নিয়মাবলী — সাউন্ডসহ</small></span>
         <span class="hm-arr" aria-hidden="true">›</span>
       </button>
       <button type="button" class="hm-card" data-open="qibla">
@@ -1644,6 +1645,7 @@
         <span class="hm-txt">কিবলার দিক<small id="hmQiblaSub">আপনার অবস্থান থেকে কাবা কোন দিকে</small></span>
         <span class="hm-arr" aria-hidden="true">›</span>
       </button>
+    
     </nav>
 
     <!-- Single-Screen Unified Reader -->
@@ -1936,13 +1938,13 @@
     <div class="status-toast" id="statusToast">লোড হচ্ছে...</div>
   </div>
 
-  <script src="guides.js?v=29"></script>
-  <script src="prayer-lib.js?v=29"></script>
-  <script src="script.js?v=29"></script>
-  <script src="prayer.js?v=29"></script>
-  <script src="audio-index.js?v=29"></script>
-  <script src="guide-audio.js?v=29"></script>
-  <script src="hub-hero.js?v=29"></script>
+  <script src="guides.js?v=30"></script>
+  <script src="prayer-lib.js?v=30"></script>
+  <script src="script.js?v=30"></script>
+  <script src="prayer.js?v=30"></script>
+  <script src="audio-index.js?v=30"></script>
+  <script src="guide-audio.js?v=30"></script>
+  <script src="hub-hero.js?v=30"></script>
   <script>
     window.addEventListener("error", function(ev) {
       var banner = document.getElementById("statusToast");

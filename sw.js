@@ -1,5 +1,5 @@
 /* কোরআন অ্যাপ — Service Worker: পুরো অ্যাপ, অডিও প্যাক ও ফন্ট অফলাইনে রাখে */
-const VER = '29';
+const VER = '30';
 const CACHE = 'quran-shell-v' + VER;
 const AUDIO = 'quran-guide-audio-v1';
 const FONTCACHE = 'quran-fonts-v1';
