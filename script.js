@@ -2086,6 +2086,13 @@
     .rd-ayah.playing .rd-ar{color:var(--accent-gold);background:rgba(234,179,8,.09);border:2px solid var(--accent-gold);border-radius:16px;padding:10px 8px}
     .pane-title{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--accent-gold)}
     .pane-sub{font-size:12.5px;color:var(--text-muted);margin-top:2px}
+    body.rd-mushafview:not(.rd-showset) .rd-set,body.rd-mushafview:not(.rd-showset) .rd-help,body.rd-mushafview:not(.rd-showset) .rd-done,body.rd-mushafview:not(.rd-showset) .rd-pager{display:none}
+    body.rd-mushafview .rd-edit .rd-page{cursor:zoom-in}
+    .fsm{position:fixed;inset:0;z-index:2147482000;background:var(--bg-primary,#000);display:flex;flex-direction:column}
+    .fsm-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-muted)}
+    .fsm-info{flex:1}
+    .fsm-x{font-family:inherit;padding:6px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-primary);font-size:15px}
+    .fsm-body{flex:1;overflow-y:auto;padding:14px 12px 40px}
     .dl-sec{margin:0 0 18px}
     .dl-sec-h{font-size:15px;font-weight:700;color:var(--accent-gold);margin:2px 4px 8px;padding-bottom:5px;border-bottom:1px solid var(--border-subtle)}
     .ab-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -2263,7 +2270,7 @@
     chromeShowSafe();
     document.body.classList.remove("learn-open");
     if (id === "audio") renderAudioRows();
-    if (id === "read") { renderReading(); paneIgnoreUntil = Date.now() + 700; document.body.classList.add("scroll-hide-chrome"); }
+    if (id === "read") { renderReading(); paneIgnoreUntil = Date.now() + 700; if (!rdView.mushaf) document.body.classList.add("scroll-hide-chrome"); }
     if (id === "dl") renderDownloads();
     if (id === "home") window.scrollTo({ top: 0 });
     else pushView();
@@ -2433,7 +2440,10 @@
       readSurah = Number(e.target.value);
       if (rdEditing) goPage({ s: readSurah, a: 1, w: 0 }); else renderReading(true);
     });
-    $("rdEdit").addEventListener("click", () => (rdEditing ? closeEditor() : openEditor()));
+    $("rdEdit").addEventListener("click", () => {
+      if (rdEditing && rdView.mushaf) { document.body.classList.toggle("rd-showset"); $("rdBody").scrollTop = 0; return; }
+      rdEditing ? closeEditor() : openEditor();
+    });
     bindEditor($("rdBody"));
     $("rdMinus").addEventListener("click", () => { readFontSize = Math.max(22, readFontSize - 4); applyReadFont(); });
     $("rdPlus").addEventListener("click", () => { readFontSize = Math.min(72, readFontSize + 4); applyReadFont(); });
@@ -2454,6 +2464,18 @@
     $("rdSurah").value = readSurah;
     updateReadFavBtn();
     const body = $("rdBody");
+    if (rdView.mushaf) {
+      rdPos = { a: !force && readSurah === state.surah && state.ayah ? state.ayah : 1, w: 0 };
+      if (!force && rdLast && !state.isAudioPlaying) { readSurah = rdLast.s; rdPos = { a: rdLast.a, w: 0 }; $("rdSurah").value = readSurah; updateReadFavBtn(); }
+      rdNav = { prev: null, next: null };
+      stopRecitation();
+      document.body.classList.remove("rd-showset");
+      setEditing(true);
+      chromeShow();
+      body.innerHTML = "";
+      renderEdit(true);
+      return;
+    }
     body.innerHTML = '<div class="empty-note">লোড হচ্ছে...</div>';
     const verses = await loadSurahData(readSurah);
     if (my !== readToken) return;
@@ -2532,14 +2554,49 @@
   const clampLines = (n) => Math.min(60, Math.max(1, Math.round(Number(n)) || 4));
   rdView.lines = clampLines(rdView.lines);
   let rdEditing = false;
+  let rdLast = null;               // সর্বশেষ দেখা মুসহাফ পাতা (ট্যাবে ফিরলে ওখান থেকেই)
   let rdPos = { a: 1, w: 0 };      // পাতার যে শব্দটি ধরে রাখা হয় (সূরা = readSurah)
   let rdNav = { prev: null, next: null };
   const rdLineCache = new Map();
 
   function saveView() { saveJSON(RD_VIEW_KEY, rdView); }
+  /* "১ পাতা = কোরআনের ১ পৃষ্ঠা" চালু থাকলে রিডিং ট্যাব সরাসরি কোরআনের পৃষ্ঠা দেখায়; সাজ-সেটিংস ✎ চাপলে খোলে */
+  function syncMushafClass() { document.body.classList.toggle("rd-mushafview", rdEditing && rdView.mushaf); }
+  let fsmEl = null;
+  function closeMushafFs() { if (fsmEl) { fsmEl.remove(); fsmEl = null; } }
+  function refreshMushafFs() {
+    if (!fsmEl) return;
+    const src = $("rdBody").querySelector(".rd-page");
+    if (!src) return;
+    fsmEl.querySelector(".fsm-info").textContent = $("rdBody").querySelector(".rd-info").textContent;
+    const c = fsmEl.querySelector(".fsm-body");
+    const tr = $("rdBody").querySelector(".rd-trans");
+    c.innerHTML = '<div class="rd-page fsm-page">' + src.innerHTML + "</div>" + (rdView.bn && tr && !tr.hidden ? '<div class="rd-trans">' + tr.innerHTML + "</div>" : "");
+    c.querySelectorAll(".rd-flow").forEach((f) => { f.style.fontSize = Math.min(80, readFontSize + 8) + "px"; });
+    c.scrollTop = 0;
+  }
+  function openMushafFs() {
+    if (fsmEl || !rdEditing || !rdView.mushaf) return;
+    fsmEl = document.createElement("div");
+    fsmEl.className = "fsm";
+    fsmEl.innerHTML = '<div class="fsm-bar"><span class="fsm-info"></span><button type="button" class="fsm-x" aria-label="বন্ধ করুন">✕</button></div><div class="fsm-body"></div>';
+    document.body.appendChild(fsmEl);
+    try { history.pushState({ fsm: 1 }, ""); } catch (e) {}
+    let sx = 0, sy = 0;
+    fsmEl.addEventListener("click", (e) => { if (e.target.closest(".fsm-x")) closeMushafFs(); });
+    fsmEl.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+    fsmEl.addEventListener("touchend", (e) => {
+      if (!e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) stepPage(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    refreshMushafFs();
+  }
   function setEditing(on) {
     rdEditing = on;
     document.body.classList.toggle("rd-editing", on);
+    syncMushafClass();
+    if (!on) closeMushafFs();
     const b = $("rdEdit");
     if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
   }
@@ -2744,6 +2801,8 @@
     paneIgnoreUntil = Date.now() + 500;
     if (toTop) body.scrollTop = 0;
     measureHeads();
+    if (rdView.mushaf && shown.length) rdLast = { s: shown[0].s, a: shown[0].a };
+    refreshMushafFs();
   }
 
   function setLines(n) {
@@ -2756,7 +2815,7 @@
       const t = e.target;
       if (!t.closest(".rd-edit")) return;
       if (t.classList.contains("rd-lines")) setLines(t.value);
-      else if (t.classList.contains("rd-mushaf")) { rdView.mushaf = t.checked; saveView(); rdNav = { prev: null, next: null }; renderEdit(); }
+      else if (t.classList.contains("rd-mushaf")) { rdView.mushaf = t.checked; saveView(); rdNav = { prev: null, next: null }; document.body.classList.remove("rd-showset"); syncMushafClass(); renderEdit(true); }
       else if (t.classList.contains("rd-showbn")) {
         rdView.bn = t.checked;
         saveView();
@@ -2768,6 +2827,7 @@
       }
     });
     body.addEventListener("click", (e) => {
+      if (rdView.mushaf && e.target.closest(".rd-page") && !e.target.closest("button") && !(window.getSelection && String(window.getSelection()))) return openMushafFs();
       const b = e.target.closest("button");
       if (!b || !b.closest(".rd-edit")) return;
       if (b.dataset.step) stepPage(Number(b.dataset.step));
@@ -3366,7 +3426,8 @@
     if (isSyncFullscreenOpen) { closeSyncFullscreen(); pushView(); return; }
     if (state.isFullscreenArabic) { closeFullscreenArabic(); pushView(); return; }
     if (document.querySelector(".modal-panel.open")) { closeDrawers(); if (away()) pushView(); return; }
-    if (rdEditing) { closeEditor(); pushView(); return; }
+    if (fsmEl) { closeMushafFs(); return; }
+    if (rdEditing) { if (rdView.mushaf) { goMenu(); return; } closeEditor(); pushView(); return; }
     if (away()) goMenu();
   });
   try { if ("speechSynthesis" in window) window.speechSynthesis.getVoices(); } catch (e) {}
