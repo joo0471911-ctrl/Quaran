@@ -1,5 +1,5 @@
 /* কোরআন অ্যাপ — Service Worker: পুরো অ্যাপ, অডিও প্যাক ও ফন্ট অফলাইনে রাখে */
-const VER = '32';
+const VER = '34';
 const CACHE = 'quran-shell-v' + VER;
 const AUDIO = 'quran-guide-audio-v1';
 const FONTCACHE = 'quran-fonts-v1';
@@ -40,7 +40,7 @@ self.addEventListener('install', (e) => {
     // মূল ফাইলের একটিও না পেলে ইনস্টল বাতিল হবে (আগের ভার্সন চলতে থাকবে)
     await Promise.all(SHELL.map(async (u) => {
       const res = await fetch(new Request(u, { cache: 'reload' }));
-      if (!res.ok) throw new Error('shell ' + u);
+      if (!res.ok) { if (/manifest|icon/.test(u)) return; throw new Error('shell ' + u); }  // ম্যানিফেস্ট/আইকন না থাকলেও ইনস্টল আটকাবে না
       await shell.put(u, await clean(res));
     }));
     const audio = await caches.open(AUDIO);

@@ -324,7 +324,7 @@
     else if (act === "nextday") { dayOffset++; render(); }
     else if (act === "today") { dayOffset = 0; render(); }
     else if (act === "compass") compassStart(true);
-    else if (act === "calib") { const h = $("qbHelp"); if (h) h.hidden = !h.hidden; }
+    else if (act === "calib") { const h = $("qbHelp"); if (h) h.hidden = false; compassStop(); comp.denied = false; compassStart(true); }
   }
   function onChange(e) {
     const s = e.target.closest("[data-set]");
@@ -456,12 +456,16 @@
     let mag = null;
     if (typeof e.webkitCompassHeading === "number" && e.webkitCompassHeading >= 0) { mag = e.webkitCompassHeading; comp.acc = e.webkitCompassAccuracy; }
     else if ((e.type === "deviceorientationabsolute" || e.absolute === true) && typeof e.alpha === "number") mag = 360 - e.alpha;
+    comp.ev = (comp.ev || 0) + 1;
     if (mag === null || !cfg.loc) return;
+    feedHeading(mag, e.beta, e.gamma);
+  }
+  function feedHeading(mag, beta, gamma) {
     let decl = 0;
     try { decl = window.magDeclination(cfg.loc.lat, cfg.loc.lon, new Date()) || 0; } catch (x) {}
     const h = norm(mag + decl + screenAngle());
     comp.got = true; comp.none = false; comp.needTap = false;
-    comp.tilted = Math.abs(e.beta || 0) > 55 || Math.abs(e.gamma || 0) > 45;
+    comp.tilted = Math.abs(beta || 0) > 55 || Math.abs(gamma || 0) > 45;
     if (comp.heading === null) comp.heading = h;
     else comp.heading = norm(comp.heading + (((h - comp.heading + 540) % 360) - 180) * 0.25); // কাঁপুনি কমানো
     if (!comp.raf) comp.raf = requestAnimationFrame(() => { comp.raf = 0; paintCompass(); });
@@ -492,7 +496,7 @@
       turn.textContent = "";
       info.textContent = comp.denied ? "কম্পাসের অনুমতি দেওয়া হয়নি। ব্রাউজার সেটিংসে Motion & Orientation অনুমতি দিন।"
         : comp.needTap ? "ফোন ঘুরিয়ে দিক দেখতে নিচের বাটনে চাপ দিন।"
-        : comp.none ? `এই ডিভাইসে কম্পাস সেন্সর পাওয়া যায়নি। ছবির ডায়ালে উত্তর (উ) উপরে ধরা হয়েছে — অন্য কম্পাস দিয়ে উত্তর বের করে ${bn(Math.round(qiblaDeg) % 360)}° দিকে মুখ করুন।`
+        : comp.none ? `${comp.ev ? "সেন্সরের ডেটা আসছে কিন্তু দিক বোঝা যাচ্ছে না। " : "এই ব্রাউজার কোনো সেন্সর ডেটা দিচ্ছে না (ব্রাউজার সেটিংসে Site settings → Motion sensors চালু করুন, অথবা Chrome-এ খুলুন)। "}এই ডিভাইসে কম্পাস সেন্সর পাওয়া যায়নি। ছবির ডায়ালে উত্তর (উ) উপরে ধরা হয়েছে — অন্য কম্পাস দিয়ে উত্তর বের করে ${bn(Math.round(qiblaDeg) % 360)}° দিকে মুখ করুন।`
         : "কম্পাস চালু হচ্ছে…";
     }
   }
@@ -502,6 +506,7 @@
     window.addEventListener("deviceorientationabsolute", onOrient, true);
     window.addEventListener("deviceorientation", onOrient, true);
     clearTimeout(comp.timer);
+    setTimeout(() => { if (!comp.got && comp.on) sensorFallback(); }, 1200);
     comp.timer = setTimeout(() => {
       if (comp.got) return;
       /* iPhone ও কিছু ব্রাউজারে অনুমতির জন্য ব্যবহারকারীর ট্যাপ লাগে */
@@ -510,6 +515,31 @@
       else comp.none = true;
       paintCompass();
     }, 2500);
+  }
+  /* ব্রাউজার deviceorientationabsolute না দিলে Chrome-এর AbsoluteOrientationSensor দিয়ে চেষ্টা */
+  function sensorFallback() {
+    if (comp.sensor || typeof window.AbsoluteOrientationSensor !== "function") return;
+    try {
+      const sn = new window.AbsoluteOrientationSensor({ frequency: 30, referenceFrame: "screen" });
+      sn.addEventListener("reading", () => {
+        const q = sn.quaternion; if (!q || !cfg.loc) return;
+        const [x, y, z, w] = q, R = 180 / Math.PI;
+        const alpha = norm(Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * R);
+        const beta = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) * R;
+        const gamma = Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x)))) * R;
+        comp.src = "sensor"; comp.ev = (comp.ev || 0) + 1;
+        let decl = 0; try { decl = window.magDeclination(cfg.loc.lat, cfg.loc.lon, new Date()) || 0; } catch (x2) {}
+        // referenceFrame "screen": স্ক্রিনের ঘূর্ণন আগেই ধরা, তাই আলাদা করে যোগ হয় না
+        const h = norm(360 - alpha + decl);
+        comp.got = true; comp.none = false; comp.needTap = false;
+        comp.tilted = Math.abs(beta) > 55 || Math.abs(gamma) > 45;
+        if (comp.heading === null) comp.heading = h;
+        else comp.heading = norm(comp.heading + (((h - comp.heading + 540) % 360) - 180) * 0.25);
+        if (!comp.raf) comp.raf = requestAnimationFrame(() => { comp.raf = 0; paintCompass(); });
+      });
+      sn.addEventListener("error", () => { comp.sensorErr = true; });
+      sn.start(); comp.sensor = sn;
+    } catch (e) { comp.sensorErr = true; }
   }
   function compassStart(fromTap) {
     if (!cfg.loc) return;
@@ -528,6 +558,7 @@
   }
   function compassStop() {
     comp.on = false; comp.got = false; comp.aligned = false; clearTimeout(comp.timer);
+    if (comp.sensor) { try { comp.sensor.stop(); } catch (e) {} comp.sensor = null; }
     window.removeEventListener("deviceorientationabsolute", onOrient, true);
     window.removeEventListener("deviceorientation", onOrient, true);
   }

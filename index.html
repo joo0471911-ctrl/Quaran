@@ -1523,6 +1523,13 @@
     body.home-menu .bottom-dock,
     body.home-menu .scroll-chrome-pill,
     body.home-menu .focus-restore-btn { display: none !important; }
+    /* v30.1: মেনু পর্দায় হেডার নেই; সূরার তালিকা কার্ড সবার উপরে, তার নিচে প্রজেক্ট হাব */
+    body.home-menu .top-bar { display: none !important; }
+    body.home-menu .home-menu-list { display: contents; }
+    body.home-menu .app-shell > .home-menu-list > .hm-card { margin: 0 10px 10px; order: 3; width: auto; }
+    body.home-menu .app-shell > .home-menu-list > .hm-card.primary { order: 1; margin-top: 12px; }
+    body.home-menu #project-hub-hero { order: 2; }
+    body.home-menu .home-menu-list > .hm-card:last-child { margin-bottom: 84px; }
     body:not(.home-menu) #project-hub-hero { display: none !important; }
     body.home-menu.scroll-hide-chrome:not(.focus-reading-mode) .top-bar,
     body.home-menu.scroll-hide-chrome:not(.focus-reading-mode) .app-tabs { transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
@@ -1835,7 +1842,7 @@
     <!-- Right Drawer: Display Settings & Offline Manager -->
     <aside class="modal-panel right" id="settingsDrawer" aria-label="সেটিংস">
       <div class="panel-header">
-        <div class="panel-title">পড়ার ও অফলাইন সেটিংস <span style="font-size:12px;color:var(--accent-gold)">• ভার্সন v29</span></div>
+        <div class="panel-title">পড়ার ও অফলাইন সেটিংস <span style="font-size:12px;color:var(--accent-gold)">• ভার্সন v34</span></div>
         <button class="icon-btn" id="closeSettingsBtn">✕</button>
       </div>
       <div class="settings-body">
@@ -1938,13 +1945,13 @@
     <div class="status-toast" id="statusToast">লোড হচ্ছে...</div>
   </div>
 
-  <script src="guides.js?v=30"></script>
-  <script src="prayer-lib.js?v=30"></script>
-  <script src="script.js?v=30"></script>
-  <script src="prayer.js?v=30"></script>
-  <script src="audio-index.js?v=30"></script>
-  <script src="guide-audio.js?v=30"></script>
-  <script src="hub-hero.js?v=30"></script>
+  <script src="guides.js?v=34"></script>
+  <script src="prayer-lib.js?v=34"></script>
+  <script src="script.js?v=34"></script>
+  <script src="prayer.js?v=34"></script>
+  <script src="audio-index.js?v=34"></script>
+  <script src="guide-audio.js?v=34"></script>
+  <script src="hub-hero.js?v=34"></script>
   <script>
     window.addEventListener("error", function(ev) {
       var banner = document.getElementById("statusToast");

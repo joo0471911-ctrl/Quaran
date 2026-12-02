@@ -2858,7 +2858,8 @@
   async function renderDownloads() {
     const savedText = (await getSavedSurahNumbers()).length;
     panes.dl.innerHTML = `
-      <div class="pane-head"><div class="pane-title">⬇ ডাউনলোড</div>
+      <div class="pane-head"><div class="ab-headrow"><div class="pane-title">⬇ ডাউনলোড</div>
+        <button type="button" id="dlSettingsBtn" aria-label="সেটিংস" style="display:flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;border:1px solid var(--accent-green);background:var(--bg-card);color:var(--accent-green);font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer">⚙ সেটিংস</button></div>
         <div class="pane-sub" id="dlStorage"></div></div>
       <div class="pane-body">
         <div class="dl-sec"><div class="dl-sec-h">১. পছন্দের সূরা</div><div id="favSec" class="dl-card">${favInnerHTML()}</div></div>
@@ -2901,6 +2902,7 @@
     if (window.guideAudio) window.guideAudio.decorateDownloads($("dlPrep"));
     measureHeads();
     storageText().then((t) => { const el = $("dlStorage"); if (el) el.textContent = t || "অফলাইনে সংরক্ষণের ব্যবস্থাপনা"; });
+    $("dlSettingsBtn").addEventListener("click", () => { const b = document.getElementById("openSettingsBtn"); if (b) b.click(); });
     $("dlAllText").addEventListener("click", downloadAllText);
     $("dlAllAudio").addEventListener("click", downloadAllAudio);
     $("clAdd").addEventListener("click", addCustomLink);
